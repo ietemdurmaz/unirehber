@@ -14,7 +14,13 @@ interface ReviewRow {
   created_at: string;
 }
 
-export function ListingInteractions({ listingId }: { listingId: string }) {
+export function ListingInteractions({
+  listingId,
+  contactPhone,
+}: {
+  listingId: string;
+  contactPhone: string;
+}) {
   const isUuid = UUID_REGEX.test(listingId);
   const [userId, setUserId] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
@@ -22,7 +28,16 @@ export function ListingInteractions({ listingId }: { listingId: string }) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+
+  const cleanPhone = contactPhone.replace(/[^0-9]/g, "");
+  const whatsappPhone = cleanPhone.startsWith("0")
+    ? `90${cleanPhone.slice(1)}`
+    : cleanPhone.startsWith("90")
+    ? cleanPhone
+    : `90${cleanPhone}`;
 
   useEffect(() => {
     let active = true;
@@ -92,6 +107,30 @@ export function ListingInteractions({ listingId }: { listingId: string }) {
     }
   };
 
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId) {
+      setNotice("Şikayet göndermek için giriş yapmalısın.");
+      return;
+    }
+    if (!reportReason.trim()) return;
+
+    const supabase = createClient();
+    const { error } = await supabase.from("listing_reports").insert({
+      listing_id: listingId,
+      user_id: userId,
+      reason: reportReason.trim(),
+    });
+
+    if (error) {
+      setNotice("Şikayet gönderilemedi. Lütfen tekrar dene.");
+    } else {
+      setReportOpen(false);
+      setReportReason("");
+      setNotice("Bildirimin alındı, yönetim ekibimiz inceleyecektir.");
+    }
+  };
+
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !comment.trim()) return;
@@ -136,23 +175,76 @@ export function ListingInteractions({ listingId }: { listingId: string }) {
   };
 
   return (
-    <div className="mt-8 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-        <p className="text-sm text-slate-600">
-          Bu ilanı daha sonra kolayca bulmak için favorilerine ekleyebilirsin.
-        </p>
+    <div className="mt-8 space-y-6">
+      {/* Hızlı İletişim & Aksiyon Barı */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <a
+          href={`tel:${cleanPhone}`}
+          className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+        >
+          Telefonla Ara
+        </a>
+        <a
+          href={`https://wa.me/${whatsappPhone}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+        >
+          WhatsApp&apos;tan Yaz
+        </a>
         <button
           type="button"
           onClick={toggleFavorite}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+          className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
             isFavorite
               ? "bg-rose-600 text-white hover:bg-rose-700"
-              : "bg-slate-900 text-white hover:bg-slate-800"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
           {isFavorite ? "Favorilerden Çıkar" : "Favorilere Kaydet"}
         </button>
+        <button
+          type="button"
+          onClick={() => setReportOpen((prev) => !prev)}
+          className="ml-auto rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+        >
+          İlanı Şikayet Et
+        </button>
       </div>
+
+      {reportOpen && (
+        <form
+          onSubmit={handleReportSubmit}
+          className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4"
+        >
+          <p className="text-xs font-bold text-rose-800">
+            Şüpheli veya uygunsuz ilan bildirimi
+          </p>
+          <textarea
+            required
+            rows={2}
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+            placeholder="Şikayet nedenini kısaca yaz (ör. yanlış fiyat, kapora talebi, sahte ilan)..."
+            className="mt-2 w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm focus:outline-none"
+          />
+          <div className="mt-2 flex gap-2">
+            <button
+              type="submit"
+              className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white"
+            >
+              Bildirimi Gönder
+            </button>
+            <button
+              type="button"
+              onClick={() => setReportOpen(false)}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600"
+            >
+              Vazgeç
+            </button>
+          </div>
+        </form>
+      )}
 
       {notice && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">

@@ -35,7 +35,7 @@
 | **Faz 1** | Tasarım sistemi, mobil uyumlu ana iskelet ve 6 pilot şehir prototipi | ✅ Tamamlandı |
 | **Faz 2** | Supabase SQL şeması, 5 seviyeli rol hiyerarşisi, Yönetici Paneli (`/admin`) ve İlan Ekle (`/ilan-ekle`) | ✅ Tamamlandı |
 | **Faz 3** | Canlı Supabase Auth, gerçek DB ilan/favori/yorum akışı ve canlı `/admin` onay kuyruğu | ✅ Tamamlandı |
-| **Faz 4** | Şehir rehberi, harita görünümü, testler ve son optimizasyonlar | ⏳ Bekliyor |
+| **Faz 4** | Tanıtım ana sayfası, `@kullaniciadi` sistemi, Yayınlayıcı Başvurusu, Şehir Rehberi ve yasal sayfalar | ✅ Tamamlandı |
 
 Detaylı adım ve karar günlüğü için: [docs/PROGRESS.md](./docs/PROGRESS.md)
 

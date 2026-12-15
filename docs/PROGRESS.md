@@ -76,3 +76,16 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - `ListingInteractions` bileşeni ile ilan detay sayfalarına gerçek **Favorilere Ekle/Çıkar** ve **1–5 Yıldızlı Öğrenci Yorumları** eklendi.
 - `/admin` paneli canlı Supabase `listings` tablosundaki ilanları listeleyip onaylama/reddetme yapacak şekilde bağlandı.
 - `npm run build` doğrulandı ve `main` dalına push edildi (Vercel otomatik canlı yayını tetikledi).
+
+---
+
+## 2026-12-15 — Faz 4 (UniRehber v2: Tanıtım Ana Sayfası, `@kullaniciadi`, Yayınlayıcı Başvurusu ve Yasal Sayfalar)
+
+### Tamamlanan İşler (Faz 4)
+- **Tanıtım Ana Sayfası (`/`):** Ana sayfa doğrudan ilan listesinden arındırılıp Hero, Nasıl Çalışır (3 adım), Platform Modülleri, 6 Pilot Şehir vitrini, Güven/Doğrulama bloğu ve SSS içeren profesyonel bir tanıtım sayfasına dönüştürüldü.
+- **Genişletilmiş Navigasyon & `@kullaniciadi`:** Navbar'a `Keşfet`, `Ev & Oda`, `Yurtlar`, `Part-Time İşler`, `Şehir Rehberi`, `Yayınlayıcı Ol` sekmeleri ve sağ üste e-posta yerine Instagram tarzı `@kullaniciadi` açılır menüsü eklendi. Mobil alt navigasyon (`MobileBottomNav`) eklendi.
+- **Yayınlayıcı Başvurusu (`/basvuru`) & Kilitli `/ilan-ekle`:** Öğrencilerin doğrudan ilan eklemesi engellendi; ilan ekleme yalnızca başvurusu onaylanan `publisher` ve üstü rollere açıldı. `/admin` paneline **Yayınlayıcı Başvuruları** (onayla → otomatik `publisher` rolü) ve **Şikayetler** sekmeleri eklendi.
+- **Yeni Sayfalar:** `/kesfet` (fiyat sıralama + hızlı şehir çipleri), `/rehber` (6 pilot şehir yaşam & kampüs rehberi), `/profil` (`@kullaniciadi` düzenleme + hesap özeti), `/hakkimizda`, `/iletisim` ve 5 yasal sayfa (`/yasal/kullanim-kosullari`, `/yasal/gizlilik-politikasi`, `/yasal/kvkk`, `/yasal/cerez-politikasi`, `/yasal/ilan-kurallari`).
+- **İlan Detay İyileştirmeleri:** Tek tıkla Telefonla Ara, WhatsApp'tan Yaz ve İlanı Şikayet Et eklendi.
+- **Veritabanı Migration:** `supabase/migration_v2.sql` oluşturuldu (`profiles.username`, `publisher_applications`, `listing_reports`).
+- **Önceki Teknik Düzeltmeler:** Git commit yazarı `ietemdurmaz` olarak ayarlandı (Vercel otomatik deploy engeli kalktı) ve `NEXT_PUBLIC_SUPABASE_URL` otomatik origin normalizasyonu eklendi.

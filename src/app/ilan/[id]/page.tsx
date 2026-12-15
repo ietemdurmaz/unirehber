@@ -90,7 +90,10 @@ export default async function IlanDetayPage({
           <p className="text-sm text-slate-600">{listing.contactPhone}</p>
         </div>
 
-        <ListingInteractions listingId={listing.id} />
+        <ListingInteractions
+          listingId={listing.id}
+          contactPhone={listing.contactPhone}
+        />
       </div>
     </div>
   );

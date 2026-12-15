@@ -130,11 +130,10 @@ export default function IlanEklePage() {
   if (!userId) {
     return (
       <div className="mx-auto flex min-h-[65vh] max-w-md items-center px-4 py-12">
-        <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="text-xl font-bold text-slate-900">İlan Vermek İçin Giriş Yap</h1>
+        <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <h1 className="text-xl font-bold text-slate-900">Yayınlayıcı Girişi Gerekli</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Güvenli ve doğrulanmış ilanlar için yalnızca kayıtlı kullanıcılar ilan
-            paylaşabilir.
+            İlan yayınlayabilmek için onaylı bir Yayınlayıcı hesabıyla giriş yapmalısın.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
@@ -144,10 +143,43 @@ export default function IlanEklePage() {
               Giriş Yap
             </Link>
             <Link
-              href="/kayit"
+              href="/basvuru"
               className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              Kayıt Ol
+              Yayınlayıcı Ol
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasMinimumRole(userRole, "publisher")) {
+    return (
+      <div className="mx-auto flex min-h-[65vh] max-w-md items-center px-4 py-12">
+        <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+            Yayınlayıcı Yetkisi Gerekli
+          </span>
+          <h1 className="mt-3 text-xl font-bold text-slate-900">
+            İlan Yayınlama Yalnızca Onaylı Yayınlayıcılara Açıktır
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Öğrenci hesapları ilanları inceleyebilir, favorileyebilir ve yorum yapabilir.
+            İlan yayınlamak için 1 dakikalık Yayınlayıcı Başvurusu gönderebilirsin.
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link
+              href="/basvuru"
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Yayınlayıcı Başvurusu Yap
+            </Link>
+            <Link
+              href="/kesfet"
+              className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              İlanları Keşfet
             </Link>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Footer } from "@/components/Footer";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Navbar } from "@/components/Navbar";
 import "./globals.css";
 
@@ -15,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "UniRehber — Üniversite Öğrencileri İçin Barınma ve Part-Time İş Rehberi",
+  title: "UniRehber — Üniversite Öğrencileri İçin Barınma, Yurt ve Part-Time İş Platformu",
   description:
-    "Gittiğin şehirde kiralık ev, ev arkadaşı, yurt ve part-time iş ilanlarını üniversitene göre tek yerden keşfet.",
+    "Üniversiteye geçtiğin şehirde doğrulanmış kiralık ev, yurt, part-time iş ilanları ve şehir rehberiyle yeni hayatına güvenle başla.",
 };
 
 export default function RootLayout({
@@ -30,10 +31,11 @@ export default function RootLayout({
       lang="tr"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+      <body className="min-h-full flex flex-col bg-slate-50 pb-14 text-slate-900 lg:pb-0">
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <MobileBottomNav />
       </body>
     </html>
   );
