@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListingExplorer } from "@/components/ListingExplorer";
+import { ListingsFallback, PageIntro } from "@/app/_ui/PageIntro";
+
+export const metadata: Metadata = {
+  title: "Tüm ilanlar",
+  description:
+    "6 pilot şehirdeki ev, yurt ve part-time iş ilanları. Üye olmadan bakabilirsin.",
+};
 
 interface KesfetPageProps {
   searchParams: Promise<{ sehir?: string; tur?: string }>;
@@ -18,26 +26,11 @@ async function KesfetContent({ searchParams }: KesfetPageProps) {
 
 export default function KesfetPage({ searchParams }: KesfetPageProps) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-          Keşfet
-        </p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Tüm Barınma ve Part-Time İlanları
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Oturum açmadan tüm ilanları inceleyebilir, şehir ve fiyata göre sıralayabilirsin.
-        </p>
-      </div>
-
-      <Suspense
-        fallback={
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
-            İlanlar yükleniyor...
-          </div>
-        }
-      >
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+      <PageIntro title="Tüm ilanlar">
+        Ev, yurt ve iş ilanlarını şehre ve fiyata göre sırala. Üye olmadan bakabilirsin.
+      </PageIntro>
+      <Suspense fallback={<ListingsFallback />}>
         <KesfetContent searchParams={searchParams} />
       </Suspense>
     </div>
