@@ -1,13 +1,53 @@
+import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { formatPrice } from "@/data/pilotData";
-import { fetchListingById } from "@/lib/listings";
+import { SITE_NAME } from "@/data/site";
+import { fetchListingById, fetchPublicListingById } from "@/lib/listings";
+import { truncateDescription } from "@/lib/seo";
+import { isUuid } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
 import { Listing } from "@/types/listing";
 
 interface IlanDetayPageProps {
   params: Promise<{ id: string }>;
+}
+
+const NOINDEX = { index: false, follow: false } as const;
+
+// Cached so crawlers do not hit the DB per request; a throw is not cached, so failures retry.
+async function getPublicListing(id: string): Promise<Listing | null> {
+  "use cache";
+  cacheLife("minutes");
+  return fetchPublicListingById(id);
+}
+
+// Metadata uses the anon view only: pending/non-public listings (visible to owner/staff via
+// session in the page body) get noindex and a generic title, so nothing private leaks.
+export async function generateMetadata({ params }: IlanDetayPageProps): Promise<Metadata> {
+  const { id } = await params;
+  let listing: Listing | null = null;
+  try {
+    // Non-UUIDs skip the cache so arbitrary URLs cannot grow it.
+    if (isUuid(id)) listing = await getPublicListing(id);
+  } catch (err) {
+    console.error("listing metadata query failed", err instanceof Error ? err.message : err);
+  }
+  if (!listing) return { title: "İlan", robots: NOINDEX };
+
+  const title = `${listing.title} - ${listing.cityName}`;
+  const description = truncateDescription(listing.summary);
+  const path = `/ilan/${listing.id}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    robots: { index: true, follow: true },
+    openGraph: { type: "website", title, description, url: path, siteName: SITE_NAME },
+  };
 }
 
 function MessageCard({ title, text }: { title: string; text: string }) {
@@ -45,14 +85,7 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
     );
   }
 
-  if (!listing) {
-    return (
-      <MessageCard
-        title="İlan Bulunamadı"
-        text="Bu ilan kaldırılmış, henüz onaylanmamış veya geçersiz bir bağlantıya ait olabilir."
-      />
-    );
-  }
+  if (!listing) notFound();
 
   const backHref = listing.category === "part-time" ? "/is-ilanlari" : "/barinma";
 
