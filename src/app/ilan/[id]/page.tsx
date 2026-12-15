@@ -1,60 +1,53 @@
-"use client";
-
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { formatPrice } from "@/data/pilotData";
 import { fetchListingById } from "@/lib/listings";
+import { createClient } from "@/lib/supabase/server";
 import { Listing } from "@/types/listing";
 
-function IlanDetayContent() {
-  const params = useParams<{ id: string }>();
-  const id = params?.id;
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [loading, setLoading] = useState(true);
+interface IlanDetayPageProps {
+  params: Promise<{ id: string }>;
+}
 
-  useEffect(() => {
-    let active = true;
-    if (!id) {
-      setLoading(false);
-      return;
-    }
-    fetchListingById(id).then((item) => {
-      if (active) {
-        setListing(item);
-        setLoading(false);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
-        <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+function MessageCard({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="mx-auto max-w-md px-4 py-16 text-center">
+      <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xs">
+        <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+        <p className="mt-2 text-sm text-slate-500">{text}</p>
+        <Link
+          href="/kesfet"
+          className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          İlanlara Dön
+        </Link>
       </div>
+    </div>
+  );
+}
+
+async function IlanDetayContent({ params }: IlanDetayPageProps) {
+  const { id } = await params;
+  let listing: Listing | null;
+  try {
+    // Session-aware client so RLS also lets owners/staff open their pending listings.
+    listing = await fetchListingById(await createClient(), id);
+  } catch {
+    return (
+      <MessageCard
+        title="İlan Yüklenemedi"
+        text="İlan bilgileri alınırken bir sorun oluştu. Lütfen biraz sonra tekrar dene."
+      />
     );
   }
 
   if (!listing) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xs">
-          <h1 className="text-xl font-bold text-slate-900">İlan Bulunamadı</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Bu ilan kaldırılmış, henüz onaylanmamış veya geçersiz bir bağlantıya ait olabilir.
-          </p>
-          <Link
-            href="/kesfet"
-            className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            İlanlara Dön
-          </Link>
-        </div>
-      </div>
+      <MessageCard
+        title="İlan Bulunamadı"
+        text="Bu ilan kaldırılmış, henüz onaylanmamış veya geçersiz bir bağlantıya ait olabilir."
+      />
     );
   }
 
@@ -126,7 +119,7 @@ function IlanDetayContent() {
   );
 }
 
-export default function IlanDetayPage() {
+export default function IlanDetayPage({ params }: IlanDetayPageProps) {
   return (
     <Suspense
       fallback={
@@ -135,7 +128,7 @@ export default function IlanDetayPage() {
         </div>
       }
     >
-      <IlanDetayContent />
+      <IlanDetayContent params={params} />
     </Suspense>
   );
 }

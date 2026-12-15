@@ -20,6 +20,7 @@ export function ListingExplorer({
 }: ListingExplorerProps) {
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedCity, setSelectedCity] = useState<string>(initialCity);
   const [selectedType, setSelectedType] = useState<string>(initialType);
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default");
@@ -27,12 +28,16 @@ export function ListingExplorer({
 
   useEffect(() => {
     let active = true;
-    fetchApprovedListings().then((items) => {
-      if (active) {
-        setAllListings(items);
-        setLoading(false);
-      }
-    });
+    fetchApprovedListings()
+      .then((items) => {
+        if (active) setAllListings(items);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -191,6 +196,13 @@ export function ListingExplorer({
               className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white"
             />
           ))}
+        </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="mt-6 rounded-3xl border border-rose-200 bg-rose-50 p-8 text-center text-sm text-rose-700"
+        >
+          İlanlar yüklenemedi. Bağlantını kontrol edip sayfayı yenile.
         </div>
       ) : filteredListings.length === 0 ? (
         <div className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">

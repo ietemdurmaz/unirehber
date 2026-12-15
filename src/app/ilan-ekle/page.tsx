@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS, validateListingForm } from "@/lib/validation";
 import { UserRole, hasMinimumRole } from "@/types/roles";
 
 export default function IlanEklePage() {
@@ -76,11 +77,30 @@ export default function IlanEklePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId) return;
-
+    if (!userId || submitting) return;
     setError(null);
-    setSubmitting(true);
 
+    const validated = validateListingForm({
+      title,
+      subCategory,
+      district,
+      distanceToCampus,
+      price,
+      contactName,
+      contactPhone,
+      description,
+    });
+    if (!validated.ok) {
+      setError(validated.error);
+      return;
+    }
+    if (!selectedCity.universities.includes(university)) {
+      setError("Seçilen şehir için geçerli bir üniversite seç.");
+      return;
+    }
+    const form = validated.value;
+
+    setSubmitting(true);
     try {
       const supabase = createClient();
       const autoApprove = hasMinimumRole(userRole, "publisher");
@@ -88,33 +108,32 @@ export default function IlanEklePage() {
 
       const { error: insertError } = await supabase.from("listings").insert({
         owner_id: userId,
-        title: title.trim(),
+        title: form.title,
         category,
-        sub_category: subCategory.trim() || "Genel",
-        city_slug: citySlug,
-        district: district.trim() || "Merkez",
+        sub_category: form.subCategory,
+        city_slug: selectedCity.slug,
+        district: form.district,
         university,
-        distance_to_campus: distanceToCampus.trim() || "Kampüse yakın",
-        price: Number(price) || 0,
+        distance_to_campus: form.distanceToCampus,
+        price: form.price,
         price_unit: priceUnit,
-        summary: description.trim().slice(0, 140),
-        description: description.trim(),
-        features: [],
-        contact_name: contactName.trim(),
-        contact_phone: contactPhone.trim(),
+        summary: form.summary,
+        description: form.description,
+        features: form.features,
+        contact_name: form.contactName,
+        contact_phone: form.contactPhone,
         status: targetStatus,
       });
 
       if (insertError) {
-        setError(`İlan kaydedilemedi: ${insertError.message}`);
-        setSubmitting(false);
+        setError("İlan kaydedilemedi. Yetkini ve bilgileri kontrol edip tekrar dene.");
         return;
       }
 
       setCreatedStatus(targetStatus);
-      setSubmitting(false);
     } catch {
       setError("Sunucuya bağlanırken bir hata oluştu.");
+    } finally {
       setSubmitting(false);
     }
   };
@@ -255,6 +274,7 @@ export default function IlanEklePage() {
                 <input
                   required
                   type="text"
+                  maxLength={LIMITS.shortText}
                   value={subCategory}
                   onChange={(e) => setSubCategory(e.target.value)}
                   placeholder="Örn: 1+1 Kiralık, Özel Kız Yurdu, Barista"
@@ -306,6 +326,7 @@ export default function IlanEklePage() {
                 <input
                   required
                   type="text"
+                  maxLength={LIMITS.shortText}
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   placeholder="Örn: Merkez / İnönü Mah."
@@ -318,6 +339,7 @@ export default function IlanEklePage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={LIMITS.shortText}
                   value={distanceToCampus}
                   onChange={(e) => setDistanceToCampus(e.target.value)}
                   placeholder="Örn: Kampüse 5 dk yürüme"
@@ -333,6 +355,7 @@ export default function IlanEklePage() {
               <input
                 required
                 type="text"
+                maxLength={LIMITS.title}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Örn: Kampüse 5 dk 1+1 Eşyalı Öğrenci Dairesi"
@@ -349,6 +372,7 @@ export default function IlanEklePage() {
                   required
                   type="number"
                   min={0}
+                  max={LIMITS.priceMax}
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                   placeholder="9500"
@@ -378,6 +402,7 @@ export default function IlanEklePage() {
                 <input
                   required
                   type="tel"
+                  maxLength={LIMITS.phone}
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
                   placeholder="05XX XXX XX XX"
@@ -393,6 +418,7 @@ export default function IlanEklePage() {
               <input
                 required
                 type="text"
+                maxLength={LIMITS.name}
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="Ad Soyad veya İşletme Adı"
@@ -407,6 +433,7 @@ export default function IlanEklePage() {
               <textarea
                 required
                 rows={4}
+                maxLength={LIMITS.description}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Kampüse ulaşım, eşya/çalışma saatleri ve önemli detayları yaz..."

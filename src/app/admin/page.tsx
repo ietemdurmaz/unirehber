@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS, cleanText, validatePrice } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
 interface ProfileRow {
@@ -61,6 +62,12 @@ interface CityRow {
   is_active: boolean;
 }
 
+// shortcut: newest N rows per tab, no "load more"; add range() paging when tables outgrow it.
+const ADMIN_LIST_LIMIT = 100;
+const ACTION_FAILED = "İşlem başarısız oldu. Yetkini kontrol edip tekrar dene.";
+
+type MutationResult = PromiseLike<{ data: unknown[] | null; error: unknown }>;
+
 const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "student"];
 
 type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "cities";
@@ -87,6 +94,8 @@ export default function AdminPage() {
   const [newCityName, setNewCityName] = useState("");
   const [newCityPlate, setNewCityPlate] = useState("");
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -121,6 +130,42 @@ export default function AdminPage() {
         setCurrentRole(role);
         setAuthState("authorized");
 
+        const results = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("id, full_name, username, email, city_slug, role")
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
+            .from("listings")
+            .select(
+              "id, title, sub_category, city_slug, university, price, price_unit, description, status"
+            )
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
+            .from("publisher_applications")
+            .select(
+              "id, user_id, applicant_type, organization_name, city_slug, phone, note, status"
+            )
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
+            .from("reviews")
+            .select("id, listing_id, rating, comment, created_at")
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
+            .from("listing_reports")
+            .select("id, listing_id, reason, status, created_at")
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
+            .from("cities")
+            .select("slug, name, plate_code, is_active")
+            .order("plate_code", { ascending: true })
+            .limit(ADMIN_LIST_LIMIT),
+        ]);
         const [
           { data: allProfiles },
           { data: allListings },
@@ -128,41 +173,7 @@ export default function AdminPage() {
           { data: allReviews },
           { data: allReports },
           { data: allCities },
-        ] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("id, full_name, username, email, city_slug, role")
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("listings")
-            .select(
-              "id, title, sub_category, city_slug, university, price, price_unit, description, status"
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("publisher_applications")
-            .select(
-              "id, user_id, applicant_type, organization_name, city_slug, phone, note, status"
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("reviews")
-            .select("id, listing_id, rating, comment, created_at")
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("listing_reports")
-            .select("id, listing_id, reason, status, created_at")
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("cities")
-            .select("slug, name, plate_code, is_active")
-            .order("plate_code", { ascending: true }),
-        ]);
+        ] = results;
 
         if (!active) return;
         if (allProfiles) setUsers(allProfiles as ProfileRow[]);
@@ -171,8 +182,13 @@ export default function AdminPage() {
         if (allReviews) setReviews(allReviews as ReviewRow[]);
         if (allReports) setReports(allReports as ReportRow[]);
         if (allCities) setCities(allCities as CityRow[]);
+        if (results.some((r) => r.error)) {
+          setLoadError("Bazı yönetim verileri yüklenemedi. Sayfayı yenileyip tekrar dene.");
+        }
       } catch {
-        if (active) setAuthState("unauthenticated");
+        if (!active) return;
+        setLoadError("Bağlantı hatası: yönetim verileri yüklenemedi.");
+        setAuthState((prev) => (prev === "loading" ? "unauthenticated" : prev));
       }
     }
 
@@ -187,182 +203,175 @@ export default function AdminPage() {
     setTimeout(() => setActionMsg(null), 3500);
   };
 
-  const handleRoleChange = async (userId: string, nextRole: UserRole) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: nextRole })
-      .eq("id", userId);
-
-    if (!error) {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, role: nextRole } : u))
-      );
-      flash("Kullanıcı rolü güncellendi.");
+  /**
+   * Runs one write at a time (blocks double clicks). `.select()` on the write returns the
+   * affected rows, so an RLS-blocked write (0 rows, no error) is reported as a failure.
+   */
+  const mutate = async (op: () => MutationResult, onSuccess: () => void, okMsg: string) => {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      const { data, error } = await op();
+      if (error || !data || data.length === 0) {
+        flash(ACTION_FAILED);
+        return false;
+      }
+      onSuccess();
+      flash(okMsg);
+      return true;
+    } catch {
+      flash("Bağlantı hatası: işlem tamamlanamadı.");
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleListingStatus = async (
-    listingId: string,
-    status: "approved" | "rejected" | "archived"
-  ) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("listings")
-      .update({ status })
-      .eq("id", listingId);
+  const handleRoleChange = (userId: string, nextRole: UserRole) =>
+    mutate(
+      () => createClient().from("profiles").update({ role: nextRole }).eq("id", userId).select("id"),
+      () => setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role: nextRole } : u))),
+      "Kullanıcı rolü güncellendi."
+    );
 
-    if (!error) {
-      setListings((prev) =>
-        prev.map((item) => (item.id === listingId ? { ...item, status } : item))
-      );
-      flash(`İlan durumu güncellendi: ${status}`);
-    }
+  const handleListingStatus = (listingId: string, status: "approved" | "rejected" | "archived") =>
+    mutate(
+      () => createClient().from("listings").update({ status }).eq("id", listingId).select("id"),
+      () =>
+        setListings((prev) =>
+          prev.map((item) => (item.id === listingId ? { ...item, status } : item))
+        ),
+      `İlan durumu güncellendi: ${status}`
+    );
+
+  const handleSaveListingEdit = (listingId: string) => {
+    const title = cleanText(editTitle, "İlan başlığı", LIMITS.title);
+    if (!title.ok) return flash(title.error);
+    const price = validatePrice(editPrice);
+    if (!price.ok) return flash(price.error);
+    const description = cleanText(editDescription, "Açıklama", LIMITS.description);
+    if (!description.ok) return flash(description.error);
+
+    const patch = {
+      title: title.value,
+      price: price.value,
+      description: description.value,
+      summary: description.value.slice(0, 140),
+    };
+    return mutate(
+      () => createClient().from("listings").update(patch).eq("id", listingId).select("id"),
+      () => {
+        setListings((prev) =>
+          prev.map((item) => (item.id === listingId ? { ...item, ...patch } : item))
+        );
+        setEditingId(null);
+      },
+      "İlan güncellendi."
+    );
   };
 
-  const handleSaveListingEdit = async (listingId: string) => {
-    const supabase = createClient();
-    const nextPrice = Number(editPrice) || 0;
-    const { error } = await supabase
-      .from("listings")
-      .update({
-        title: editTitle.trim(),
-        price: nextPrice,
-        description: editDescription.trim(),
-        summary: editDescription.trim().slice(0, 140),
-      })
-      .eq("id", listingId);
-
-    if (!error) {
-      setListings((prev) =>
-        prev.map((item) =>
-          item.id === listingId
-            ? {
-                ...item,
-                title: editTitle.trim(),
-                price: nextPrice,
-                description: editDescription.trim(),
-              }
-            : item
-        )
-      );
-      setEditingId(null);
-      flash("İlan güncellendi.");
-    }
-  };
-
-  const handleDeleteListing = async (listingId: string) => {
-    const supabase = createClient();
-    const { error } = await supabase.from("listings").delete().eq("id", listingId);
-    if (!error) {
-      setListings((prev) => prev.filter((item) => item.id !== listingId));
-      flash("İlan kalıcı olarak silindi.");
-    }
-  };
+  const handleDeleteListing = (listingId: string) =>
+    mutate(
+      () => createClient().from("listings").delete().eq("id", listingId).select("id"),
+      () => setListings((prev) => prev.filter((item) => item.id !== listingId)),
+      "İlan kalıcı olarak silindi."
+    );
 
   const handleApplicationDecision = async (
     app: ApplicationRow,
     status: "approved" | "rejected"
   ) => {
     const supabase = createClient();
-    const { error } = await supabase
-      .from("publisher_applications")
-      .update({ status })
-      .eq("id", app.id);
+    const decided = await mutate(
+      () =>
+        supabase.from("publisher_applications").update({ status }).eq("id", app.id).select("id"),
+      () => setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status } : a))),
+      status === "approved" ? "Başvuru onaylandı." : "Başvuru reddedildi."
+    );
+    if (!decided || status !== "approved") return;
 
-    if (!error) {
-      setApplications((prev) =>
-        prev.map((a) => (a.id === app.id ? { ...a, status } : a))
-      );
-      if (status === "approved") {
-        await supabase
-          .from("profiles")
-          .update({ role: "publisher" })
-          .eq("id", app.user_id);
+    // Only students are promoted; never downgrade an existing moderator/admin/founder.
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ role: "publisher" })
+        .eq("id", app.user_id)
+        .eq("role", "student")
+        .select("id");
+      if (error) throw error;
+      if (data.length > 0) {
         setUsers((prev) =>
-          prev.map((u) =>
-            u.id === app.user_id && u.role === "student"
-              ? { ...u, role: "publisher" }
-              : u
-          )
+          prev.map((u) => (u.id === app.user_id ? { ...u, role: "publisher" } : u))
         );
         flash("Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı.");
-      } else {
-        flash("Başvuru reddedildi.");
       }
+    } catch {
+      flash("Başvuru onaylandı ancak kullanıcı rolü güncellenemedi. Rolü elle güncelle.");
     }
   };
 
-  const handleDeleteApplication = async (appId: string) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("publisher_applications")
-      .delete()
-      .eq("id", appId);
-    if (!error) {
-      setApplications((prev) => prev.filter((a) => a.id !== appId));
-      flash("Başvuru silindi.");
-    }
-  };
+  const handleDeleteApplication = (appId: string) =>
+    mutate(
+      () => createClient().from("publisher_applications").delete().eq("id", appId).select("id"),
+      () => setApplications((prev) => prev.filter((a) => a.id !== appId)),
+      "Başvuru silindi."
+    );
 
-  const handleDeleteReview = async (reviewId: string) => {
-    const supabase = createClient();
-    const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
-    if (!error) {
-      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-      flash("Yorum kaldırıldı.");
-    }
-  };
+  const handleDeleteReview = (reviewId: string) =>
+    mutate(
+      () => createClient().from("reviews").delete().eq("id", reviewId).select("id"),
+      () => setReviews((prev) => prev.filter((r) => r.id !== reviewId)),
+      "Yorum kaldırıldı."
+    );
 
-  const handleResolveReport = async (reportId: string) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("listing_reports")
-      .update({ status: "resolved" })
-      .eq("id", reportId);
-    if (!error) {
-      setReports((prev) =>
-        prev.map((r) => (r.id === reportId ? { ...r, status: "resolved" } : r))
-      );
-      flash("Şikayet çözüldü olarak işaretlendi.");
-    }
-  };
+  const handleResolveReport = (reportId: string) =>
+    mutate(
+      () =>
+        createClient()
+          .from("listing_reports")
+          .update({ status: "resolved" })
+          .eq("id", reportId)
+          .select("id"),
+      () =>
+        setReports((prev) =>
+          prev.map((r) => (r.id === reportId ? { ...r, status: "resolved" } : r))
+        ),
+      "Şikayet çözüldü olarak işaretlendi."
+    );
 
-  const handleDeleteReport = async (reportId: string) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("listing_reports")
-      .delete()
-      .eq("id", reportId);
-    if (!error) {
-      setReports((prev) => prev.filter((r) => r.id !== reportId));
-      flash("Şikayet kaydı silindi.");
-    }
-  };
+  const handleDeleteReport = (reportId: string) =>
+    mutate(
+      () => createClient().from("listing_reports").delete().eq("id", reportId).select("id"),
+      () => setReports((prev) => prev.filter((r) => r.id !== reportId)),
+      "Şikayet kaydı silindi."
+    );
 
-  const handleToggleCity = async (city: CityRow) => {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("cities")
-      .update({ is_active: !city.is_active })
-      .eq("slug", city.slug);
-
-    if (!error) {
-      setCities((prev) =>
-        prev.map((c) =>
-          c.slug === city.slug ? { ...c, is_active: !city.is_active } : c
-        )
-      );
-      flash(`${city.name} durumu güncellendi.`);
-    }
-  };
+  const handleToggleCity = (city: CityRow) =>
+    mutate(
+      () =>
+        createClient()
+          .from("cities")
+          .update({ is_active: !city.is_active })
+          .eq("slug", city.slug)
+          .select("slug"),
+      () =>
+        setCities((prev) =>
+          prev.map((c) => (c.slug === city.slug ? { ...c, is_active: !city.is_active } : c))
+        ),
+      `${city.name} durumu güncellendi.`
+    );
 
   const handleAddCity = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCityName.trim() || !newCityPlate.trim()) return;
-    const slug = newCityName
-      .trim()
-      .toLowerCase()
+    const name = cleanText(newCityName, "Şehir adı", LIMITS.shortText);
+    if (!name.ok) return flash(name.error);
+    const plate = newCityPlate.trim();
+    const plateNo = Number(plate);
+    if (!/^\d{2}$/.test(plate) || plateNo < 1 || plateNo > 81) {
+      return flash("Plaka kodu 01 ile 81 arasında iki haneli olmalıdır.");
+    }
+    const slug = name.value
+      .toLocaleLowerCase("tr-TR")
       .replace(/ı/g, "i")
       .replace(/ğ/g, "g")
       .replace(/ü/g, "u")
@@ -370,27 +379,19 @@ export default function AdminPage() {
       .replace(/ö/g, "o")
       .replace(/ç/g, "c")
       .replace(/[^a-z0-9]/g, "");
+    if (!slug) return flash("Şehir adı en az bir harf içermelidir.");
+    if (cities.some((c) => c.slug === slug)) return flash("Bu şehir zaten listede.");
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("cities")
-      .insert({
-        slug,
-        name: newCityName.trim(),
-        plate_code: newCityPlate.trim(),
-        is_active: true,
-      })
-      .select("slug, name, plate_code, is_active")
-      .single();
-
-    if (!error && data) {
-      setCities((prev) => [...prev, data as CityRow]);
-      setNewCityName("");
-      setNewCityPlate("");
-      flash("Yeni pilot şehir eklendi.");
-    } else {
-      flash("Şehir eklenemedi (Admin/Kurucu yetkisi ve v3 SQL gerekir).");
-    }
+    const row: CityRow = { slug, name: name.value, plate_code: plate, is_active: true };
+    await mutate(
+      () => createClient().from("cities").insert(row).select("slug"),
+      () => {
+        setCities((prev) => [...prev, row]);
+        setNewCityName("");
+        setNewCityPlate("");
+      },
+      "Yeni pilot şehir eklendi."
+    );
   };
 
   if (authState === "loading") {
@@ -468,6 +469,15 @@ export default function AdminPage() {
           + Yeni İlan Ekle
         </Link>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700"
+        >
+          {loadError}
+        </div>
+      )}
 
       {actionMsg && (
         <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">
@@ -598,6 +608,7 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={() => handleSaveListingEdit(item.id)}
+                        disabled={busy}
                         className="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white"
                       >
                         Kaydet
@@ -853,7 +864,8 @@ export default function AdminPage() {
               />
               <button
                 type="submit"
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
+                disabled={busy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
               >
                 + Pilot Şehir Ekle
               </button>
