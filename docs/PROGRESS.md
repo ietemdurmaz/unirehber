@@ -57,3 +57,11 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - **Sade & Modern Arayüz:** Ana sayfa (`HeroSearch` arama çubuğu + ferah beyaz/slate tasarım), `Navbar`, `Footer` ve `ListingCard` sadeleştirilip modernize edildi.
 - **Gerçek Supabase Auth:** `/giris` ve `/kayit` sayfaları gerçek `supabase.auth.signInWithPassword` ve `supabase.auth.signUp` ile bağlandı; `Navbar` aktif oturumu ve çıkış butonunu gösterecek şekilde güncellendi.
 - **Kilitli Yönetim Paneli (`/admin`):** Herkese açık "Yönetim Paneli" linki Navbar'dan kaldırıldı (yalnızca `founder`, `admin`, `moderator` rollerine görünür). Yetkisiz veya giriş yapmamış kullanıcılar `/admin` sayfasına girdiğinde `403 Yetkisiz Erişim` ekranı ile engellenir.
+
+---
+
+## 2026-12-15 — Canlı Veritabanı İlan Ekleme & Supabase Durum Tespiti
+
+### Tamamlanan İşler
+- `/ilan-ekle` sayfası gerçek Supabase Auth kontrolü ve `listings` tablosuna doğrudan kayıt atacak şekilde güncellendi (`publisher` ve üstü roller otomatik `approved`, `student` ilanları `pending` olarak kaydedilir).
+- Supabase REST bağlantısı test edildi; projenin şu an uyku modunda (`hibernation-pool` / HTTP 526) olduğu tespit edildi. Proje Supabase Dashboard üzerinden uyandırılıp `supabase/schema.sql` ve `supabase/seed.sql` çalıştırıldığında canlı veritabanı hemen aktif olur.
