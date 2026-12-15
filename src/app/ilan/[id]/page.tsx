@@ -8,6 +8,7 @@ import { formatPrice } from "@/data/pilotData";
 import { SITE_NAME } from "@/data/site";
 import { fetchListingById, fetchPublicListingById } from "@/lib/listings";
 import { truncateDescription } from "@/lib/seo";
+import { isUuid } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
 import { Listing } from "@/types/listing";
 
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: IlanDetayPageProps): Promise<
   const { id } = await params;
   let listing: Listing | null = null;
   try {
-    listing = await getPublicListing(id);
+    // Non-UUIDs skip the cache so arbitrary URLs cannot grow it.
+    if (isUuid(id)) listing = await getPublicListing(id);
   } catch (err) {
     console.error("listing metadata query failed", err instanceof Error ? err.message : err);
   }
