@@ -89,7 +89,7 @@ export function ListingExplorer({
             onClick={() => setSelectedCity(city.slug)}
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               selectedCity === city.slug
-                ? "bg-indigo-600 text-white"
+                ? "bg-blue-600 text-white"
                 : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
             }`}
           >

@@ -23,8 +23,8 @@ export function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold transition ${
-                active ? "text-indigo-600" : "text-slate-500 hover:text-slate-900"
+              className={`flex flex-col items-center justify-center py-3 text-[11px] font-semibold transition ${
+                active ? "text-blue-600" : "text-slate-500 hover:text-slate-900"
               }`}
             >
               <span>{item.label}</span>

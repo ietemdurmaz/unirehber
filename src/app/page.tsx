@@ -1,59 +1,39 @@
+import Image from "next/image";
 import Link from "next/link";
+import { HeroMarketplaceSearch } from "@/components/HeroMarketplaceSearch";
 import { PILOT_CITIES } from "@/data/pilotData";
 
 const MODULES = [
   {
-    tag: "Barınma",
+    tag: "Konaklama",
     title: "Kiralık Ev & Ev Arkadaşı",
-    desc: "Kampüse ulaşımı kolay eşyalı öğrenci daireleri ve güvenilir ev arkadaşı seçeneklerini tek yerden karşılaştır.",
+    desc: "Kampüse ulaşımı kolay, eşyalı 1+1/2+1 öğrenci daireleri ve güvenilir ev arkadaşı seçenekleri.",
+    image: "/images/cat-apartment.jpg",
     href: "/barinma?tur=ev-oda",
-    cta: "Ev ilanlarını gör",
+    cta: "Ev ilanlarını incele",
   },
   {
     tag: "Yurt & Apart",
     title: "KYK & Özel Yurtlar",
-    desc: "Kız, erkek ve karma yurtların yemek, servis, güvenlik ve oda özelliklerini şeffaf biçimde incele.",
+    desc: "Kız, erkek ve karma yurtların yemek, servis, güvenlik ve oda özelliklerini şeffafça karşılaştır.",
+    image: "/images/cat-dorm.jpg",
     href: "/barinma?tur=yurt",
     cta: "Yurtları incele",
   },
   {
-    tag: "Gelir & Deneyim",
-    title: "Part-Time İş Fırsatları",
-    desc: "Ders programına uyumlu kafe, mağaza, özel ders ve uzaktan (remote) öğrenci dostu çalışma imkanları.",
+    tag: "Part-Time",
+    title: "Yarı Zamanlı Öğrenci İşleri",
+    desc: "Ders programına uyumlu kafe, mağaza, özel ders ve uzaktan (remote) esnek çalışma fırsatları.",
+    image: "/images/cat-parttime.jpg",
     href: "/is-ilanlari",
     cta: "İş ilanlarına bak",
-  },
-  {
-    tag: "Yaşam",
-    title: "Şehir & Kampüs Rehberi",
-    desc: "Ulaşım kartı, öğrenci bütçesi, popüler mahalleler ve kampüs içi ipuçlarıyla şehrini gelmeden tanı.",
-    href: "/rehber",
-    cta: "Rehberi oku",
-  },
-];
-
-const STEPS = [
-  {
-    num: "01",
-    title: "Şehrini ve Üniversiteni Seç",
-    desc: "Pilot şehirlerden kazanmış olduğun şehri seç, kampüs çevresindeki tüm seçenekleri anında gör. Oturum açmadan bile gezebilirsin.",
-  },
-  {
-    num: "02",
-    title: "Doğrulanmış İlanları Karşılaştır",
-    desc: "Fiyat, kampüse mesafe ve gerçek öğrenci yorumlarıyla karar ver; beğendiklerini favori listene kaydet.",
-  },
-  {
-    num: "03",
-    title: "Güvenle İletişime Geç",
-    desc: "Yalnızca yöneticiler tarafından onaylanmış yayınlayıcıların ilanlarına tek tıkla ulaş, şüpheli ilanları anında raporla.",
   },
 ];
 
 const FAQS = [
   {
     q: "İlanları görmek için üye olmam gerekiyor mu?",
-    a: "Hayır. Tüm kiralık ev, yurt, part-time iş ilanlarını ve şehir rehberini üye olmadan da özgürce inceleyebilirsin. Favorilere kaydetmek ve yorum yapmak için ücretsiz öğrenci hesabı oluşturman yeterli.",
+    a: "Hayır. Tüm kiralık ev, yurt, part-time iş ilanlarını ve şehir rehberini üye olmadan da özgürce inceleyebilirsin. Favorilere kaydetmek ve yorum yapmak için ücretsiz öğrenci hesabı açman yeterli.",
   },
   {
     q: "Neden herkes doğrudan ilan ekleyemiyor?",
@@ -61,7 +41,7 @@ const FAQS = [
   },
   {
     q: "Hangi şehirlerde hizmet veriyorsunuz?",
-    a: "İlk aşamada 6 pilot şehirde yayındayız: Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari. Yakında tüm Türkiye üniversite şehirleri eklenecek.",
+    a: "İlk aşamada 6 pilot şehirde yayındayız: Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari. Yakında tüm üniversite şehirleri eklenecek.",
   },
   {
     q: "Yurt veya işveren olarak nasıl ilan verebilirim?",
@@ -71,262 +51,258 @@ const FAQS = [
 
 export default function HomePage() {
   return (
-    <div className="bg-white">
-      {/* 1. Hero — Saf Tanıtım */}
-      <section className="relative overflow-hidden border-b border-slate-200/70 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950 text-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-indigo-200 backdrop-blur">
-              6 Pilot Şehirde Yayında · Öğrenci Odaklı Platform
-            </span>
-
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
-              Üniversiteye geçtiğin şehirde{" "}
-              <span className="bg-gradient-to-r from-indigo-300 to-emerald-300 bg-clip-text text-transparent">
-                yeni hayatına güvenle başla.
+    <div className="bg-[#F8FAFC] text-slate-900">
+      {/* 1. Konsept A Split Hero */}
+      <section className="border-b border-slate-200/80 bg-gradient-to-b from-white via-white to-[#F8FAFC]">
+        <div className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pb-20 lg:pt-14">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Sol: Başlık + Sekmeli Arama Kartı */}
+            <div className="lg:col-span-7">
+              <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3.5 py-1 text-xs font-bold tracking-wide text-blue-700">
+                TÜRKİYE&apos;NİN ÖĞRENCİ PLATFORMU · 6 PİLOT ŞEHİR
               </span>
-            </h1>
 
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              UniRehber; yeni şehrinde kiralık ev, yurt, part-time iş ve kampüs rehberini
-              doğrulanmış yayınlayıcılarla tek çatı altında toplayan öğrenci platformudur.
-            </p>
+              <h1 className="mt-5 text-3xl font-extrabold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl">
+                Üniversite Hayatını Kolaylaştır:{" "}
+                <span className="text-blue-600">Ev, Yurt ve İş</span> Tek Adreste
+              </h1>
 
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
-              <Link
-                href="/kesfet"
-                className="rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-indigo-50"
-              >
-                İlanları Keşfet
-              </Link>
-              <Link
-                href="/rehber"
-                className="rounded-2xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10"
-              >
-                Şehir Rehberini İncele
-              </Link>
-              <Link
-                href="/basvuru"
-                className="rounded-2xl border border-indigo-400/30 bg-indigo-600/20 px-6 py-3.5 text-sm font-semibold text-indigo-100 transition hover:bg-indigo-600/35"
-              >
-                Yayınlayıcı Ol →
-              </Link>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+                Pilot şehirlerde onaylı öğrenci evleri, özel yurtlar, yarı zamanlı iş
+                fırsatları ve kampüs rehberini oturum açmadan bile güvenle keşfet.
+              </p>
+
+              <HeroMarketplaceSearch />
+            </div>
+
+            {/* Sağ: Çift Fotoğraflı Modern Vitrin */}
+            <div className="lg:col-span-5">
+              <div className="relative grid grid-cols-2 gap-3 rounded-3xl border border-slate-200/80 bg-white p-3 shadow-xl shadow-slate-900/5">
+                <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-100">
+                  <Image
+                    src="/images/cat-apartment.jpg"
+                    alt="Onaylı öğrenci evi"
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 50vw, 25vw"
+                    className="object-cover"
+                  />
+                  <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-white/95 p-2.5 shadow-sm backdrop-blur">
+                    <p className="text-[11px] font-bold text-slate-900">
+                      Onaylı Ev &amp; Yurtlar
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      Kampüse yakın doğrulanmış ilanlar
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <div className="relative flex-1 overflow-hidden rounded-2xl bg-slate-100">
+                    <Image
+                      src="/images/cat-parttime.jpg"
+                      alt="Part-time öğrenci işleri"
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 25vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute right-2.5 top-2.5 rounded-lg bg-white/95 px-2.5 py-1 text-[10px] font-bold text-blue-700 shadow-xs">
+                      Esnek Vardiya
+                    </div>
+                  </div>
+                  <div className="relative flex-1 overflow-hidden rounded-2xl bg-slate-100">
+                    <Image
+                      src="/images/cat-dorm.jpg"
+                      alt="Modern öğrenci yurdu"
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 25vw"
+                      className="object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Özet Metrik Bandı */}
-          <div className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-4 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur sm:grid-cols-4">
-            <div className="text-center">
-              <p className="text-2xl font-extrabold text-white">6</p>
-              <p className="mt-1 text-xs text-slate-300">Pilot Şehir</p>
+          {/* 2. Güven & İstatistik Bandı (Konsept A) */}
+          <div className="mt-12 grid grid-cols-2 divide-y divide-slate-100 rounded-2xl border border-slate-200/90 bg-white shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-5">
+              <p className="text-2xl font-extrabold text-slate-900">6 Şehir</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
+                Pilot Üniversite Ağı
+              </p>
             </div>
-            <div className="text-center">
-              <p className="text-2xl font-extrabold text-white">14+</p>
-              <p className="mt-1 text-xs text-slate-300">Üniversite Çevresi</p>
+            <div className="p-5">
+              <p className="text-2xl font-extrabold text-slate-900">14+ Kampüs</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
+                Ev, Yurt ve İş Çevresi
+              </p>
             </div>
-            <div className="text-center">
-              <p className="text-2xl font-extrabold text-white">%100</p>
-              <p className="mt-1 text-xs text-slate-300">Onaylı Yayınlayıcı</p>
+            <div className="p-5">
+              <p className="text-2xl font-extrabold text-blue-600">%100 Onaylı</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
+                Yayınlayıcı Doğrulaması
+              </p>
             </div>
-            <div className="text-center">
-              <p className="text-2xl font-extrabold text-white">Ücretsiz</p>
-              <p className="mt-1 text-xs text-slate-300">Öğrenciler İçin</p>
+            <div className="p-5">
+              <p className="text-2xl font-extrabold text-slate-900">Ücretsiz</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
+                Tüm Öğrenciler İçin
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Platform Modülleri */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-            Tek Platform, Dört Temel İhtiyaç
-          </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-            Üniversite öğrencisinin aradığı her şey düzenli ve şeffaf.
-          </h2>
+      {/* 3. Platform Kategorileri (Tanıtım) */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+              Platform Modülleri
+            </p>
+            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              Üniversite hayatın için ihtiyacın olan her şey
+            </h2>
+          </div>
+          <Link
+            href="/kesfet"
+            className="text-sm font-bold text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Tüm İlanları Keşfet →
+          </Link>
         </div>
 
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
           {MODULES.map((mod) => (
             <Link
               key={mod.title}
               href={mod.href}
-              className="group flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg"
+              className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
             >
-              <div>
-                <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              <div className="relative aspect-[16/10] bg-slate-100">
+                <Image
+                  src={mod.image}
+                  alt={mod.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-cover transition duration-500 group-hover:scale-[1.03]"
+                />
+                <span className="absolute left-3 top-3 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-bold text-blue-700 shadow-xs">
                   {mod.tag}
                 </span>
-                <h3 className="mt-4 text-lg font-bold text-slate-900">{mod.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{mod.desc}</p>
               </div>
-              <span className="mt-6 inline-flex items-center text-sm font-semibold text-indigo-600 group-hover:underline">
-                {mod.cta} →
-              </span>
+              <div className="p-5">
+                <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600">
+                  {mod.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  {mod.desc}
+                </p>
+                <span className="mt-4 inline-block text-sm font-bold text-blue-600">
+                  {mod.cta} →
+                </span>
+              </div>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* 3. Nasıl Çalışır */}
-      <section className="border-y border-slate-200/70 bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-              Nasıl Çalışır?
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-              3 adımda yeni şehrine yerleş.
-            </h2>
+      {/* 4. 6 Pilot Şehir */}
+      <section className="border-y border-slate-200/80 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                Pilot Şehirler
+              </p>
+              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                6 şehirde aktif öğrenci ağı
+              </h2>
+            </div>
+            <Link
+              href="/rehber"
+              className="text-sm font-bold text-blue-600 hover:underline"
+            >
+              Şehir &amp; Kampüs Rehberi →
+            </Link>
           </div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {STEPS.map((step) => (
-              <div
-                key={step.num}
-                className="rounded-3xl border border-slate-200 bg-white p-7 shadow-xs"
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {PILOT_CITIES.map((city) => (
+              <Link
+                key={city.slug}
+                href={`/kesfet?sehir=${city.slug}`}
+                className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFC] p-5 transition hover:border-blue-300 hover:bg-white hover:shadow-sm"
               >
-                <span className="text-3xl font-black text-indigo-200">{step.num}</span>
-                <h3 className="mt-3 text-lg font-bold text-slate-900">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{step.desc}</p>
-              </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600">
+                      {city.name}
+                    </h3>
+                    <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                      {city.plateCode}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm text-slate-600">{city.tagline}</p>
+                </div>
+                <p className="mt-4 text-xs font-semibold text-blue-600">
+                  {city.universities[0]}
+                  {city.universities.length > 1
+                    ? ` +${city.universities.length - 1} üniversite`
+                    : ""}
+                </p>
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 4. 6 Pilot Şehir Vitrini */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-              Pilot Şehirlerimiz
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-              Hangi şehirde okuyacaksın?
+      {/* 5. Yayınlayıcı & Güvenlik Çağrısı */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="grid items-center gap-8 rounded-3xl border border-blue-100 bg-gradient-to-r from-blue-600 to-blue-700 p-8 text-white shadow-lg sm:p-12 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Yurt, öğrenci evi veya part-time iş ilanı mı yayınlamak istiyorsun?
             </h2>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
+              Öğrencilerin güvenliği için ilanlar yalnızca başvurusu onaylanan Yayınlayıcılar
+              tarafından eklenir. 1 dakikalık başvurunu gönder, hesabın onaylandığında
+              ilanlarını doğrudan yayınla.
+            </p>
           </div>
-          <Link
-            href="/rehber"
-            className="text-sm font-semibold text-indigo-600 hover:underline"
-          >
-            Tüm şehir rehberlerini incele →
-          </Link>
-        </div>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {PILOT_CITIES.map((city) => (
+          <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
             <Link
-              key={city.slug}
-              href={`/kesfet?sehir=${city.slug}`}
-              className="group rounded-3xl border border-slate-200/80 bg-white p-6 transition hover:border-slate-900 hover:shadow-md"
+              href="/basvuru"
+              className="rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-50"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900 group-hover:text-indigo-600">
-                  {city.name}
-                </h3>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                  Plaka {city.plateCode}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-slate-600">{city.tagline}</p>
-              <p className="mt-4 text-xs font-medium text-slate-400">
-                {city.universities.slice(0, 2).join(" · ")}
-                {city.universities.length > 2
-                  ? ` +${city.universities.length - 2} üniversite`
-                  : ""}
-              </p>
+              Yayınlayıcı Başvurusu Yap
             </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Güven & Doğrulama */}
-      <section className="border-y border-slate-200/70 bg-slate-950 text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2">
-          <div>
-            <span className="inline-block rounded-full bg-emerald-500/15 px-3.5 py-1 text-xs font-semibold text-emerald-300">
-              Güvenlik Önceliğimiz
-            </span>
-            <h2 className="mt-4 text-3xl font-extrabold tracking-tight">
-              Yol geçen hanı değil, doğrulanmış yayınlayıcı ekosistemi.
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-              UniRehber&apos;de rastgele hesaplar ilan paylaşamaz. Ev sahipleri, yurt
-              işletmeleri ve işverenler önce Yayınlayıcı Başvurusu yapar; yönetici ekibimiz
-              tarafından onaylandıktan sonra ilan yayınlayabilir.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/basvuru"
-                className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
-              >
-                Yayınlayıcı Başvurusu Yap
-              </Link>
-              <Link
-                href="/yasal/ilan-kurallari"
-                className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
-              >
-                Güvenlik Kurallarını Oku
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h3 className="font-bold text-white">Yetkili Moderasyon</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                Kurucu, Admin ve Yönetici hiyerarşisiyle ilanlar ve başvurular düzenli
-                denetlenir.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h3 className="font-bold text-white">Tek Tıkla Şikayet</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                Şüpheli gördüğün herhangi bir ilanı raporla, ekibimiz anında incelemeye
-                alsın.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h3 className="font-bold text-white">Gerçek Öğrenci Yorumları</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                Yurtlar ve iş yerleri hakkında diğer öğrencilerin 1–5 yıldızlı deneyimlerini
-                oku.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h3 className="font-bold text-white">Gizlilik Odaklı</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                E-posta adresin gizli kalır; toplulukta yalnızca seçtiğin @kullaniciadi
-                görünür.
-              </p>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 6. SSS */}
-      <section className="mx-auto max-w-4xl px-4 py-20 sm:px-6">
-        <div className="text-center">
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
+      {/* 6. Sıkça Sorulan Sorular */}
+      <section className="border-t border-slate-200/80 bg-white">
+        <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
             Sıkça Sorulan Sorular
-          </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-            Aklındaki soruların kısa cevapları
           </h2>
-        </div>
-
-        <div className="mt-10 space-y-4">
-          {FAQS.map((item) => (
-            <div
-              key={item.q}
-              className="rounded-2xl border border-slate-200/80 bg-white p-6"
-            >
-              <h3 className="text-base font-bold text-slate-900">{item.q}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.a}</p>
-            </div>
-          ))}
+          <div className="mt-6 divide-y divide-slate-200 border-y border-slate-200">
+            {FAQS.map((item) => (
+              <details key={item.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-slate-900 sm:text-base">
+                  <span>{item.q}</span>
+                  <span className="text-lg font-normal text-blue-600 transition group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2.5 pr-8 text-sm leading-relaxed text-slate-600">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
     </div>

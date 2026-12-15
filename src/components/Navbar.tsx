@@ -12,7 +12,6 @@ const NAV_ITEMS = [
   { href: "/barinma?tur=yurt", label: "Yurtlar" },
   { href: "/is-ilanlari", label: "Part-Time İşler" },
   { href: "/rehber", label: "Şehir Rehberi" },
-  { href: "/basvuru", label: "Yayınlayıcı Ol" },
 ];
 
 export function Navbar() {
@@ -106,13 +105,26 @@ export function Navbar() {
   const avatarInitial = (fullName || username || "U").charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-slate-900">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-slate-900 text-xs font-extrabold tracking-tight text-white shadow-sm">
-            UR
+    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
           </span>
-          <span className="text-base font-bold tracking-tight">UniRehber</span>
+          <span className="text-lg font-extrabold tracking-tight text-slate-900">
+            UniRehber
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
@@ -123,9 +135,9 @@ export function Navbar() {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
                   isActive
-                    ? "bg-slate-100 text-slate-900"
+                    ? "bg-blue-50 text-blue-700"
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
@@ -136,17 +148,24 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          <Link
+            href={canPublish ? "/ilan-ekle" : "/basvuru"}
+            className="rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+          >
+            {canPublish ? "+ İlan Yayınla" : "Yayınlayıcı Ol"}
+          </Link>
+
           {username ? (
             <div className="relative" ref={dropdownRef}>
               <button
                 type="button"
                 onClick={() => setDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3.5 text-sm font-semibold text-slate-800 transition hover:border-blue-300"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
                   {avatarInitial}
                 </span>
-                <span className="max-w-[140px] truncate">@{username}</span>
+                <span className="max-w-[130px] truncate">@{username}</span>
               </button>
 
               {dropdownOpen && (
@@ -186,16 +205,16 @@ export function Navbar() {
                       <Link
                         href="/ilan-ekle"
                         onClick={() => setDropdownOpen(false)}
-                        className="block rounded-xl px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50"
+                        className="block rounded-xl px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50"
                       >
-                        + Yeni İlan Yayınla
+                        Yeni İlan Yayınla
                       </Link>
                     )}
                     {canAccessAdmin && (
                       <Link
                         href="/admin"
                         onClick={() => setDropdownOpen(false)}
-                        className="block rounded-xl px-3 py-2 font-semibold text-purple-700 hover:bg-purple-50"
+                        className="block rounded-xl px-3 py-2 font-semibold text-slate-900 hover:bg-slate-100"
                       >
                         Yönetim Paneli
                       </Link>
@@ -218,13 +237,13 @@ export function Navbar() {
             <>
               <Link
                 href="/giris"
-                className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:text-slate-900"
+                className="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 Giriş Yap
               </Link>
               <Link
                 href="/kayit"
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700"
               >
                 Kayıt Ol
               </Link>
@@ -236,15 +255,15 @@ export function Navbar() {
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-label="Menüyü aç veya kapat"
-          className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 lg:hidden"
+          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 lg:hidden"
         >
           {menuOpen ? "Kapat" : "Menü"}
         </button>
       </div>
 
       {menuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-4 lg:hidden">
-          <div className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
+          <div className="flex flex-col gap-1 text-sm font-semibold text-slate-700">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.label}
@@ -255,20 +274,18 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
-            {canPublish && (
-              <Link
-                href="/ilan-ekle"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 font-semibold text-indigo-700 hover:bg-indigo-50"
-              >
-                + Yeni İlan Yayınla
-              </Link>
-            )}
+            <Link
+              href={canPublish ? "/ilan-ekle" : "/basvuru"}
+              onClick={() => setMenuOpen(false)}
+              className="rounded-xl px-3 py-2.5 text-blue-700 hover:bg-blue-50"
+            >
+              {canPublish ? "+ İlan Yayınla" : "Yayınlayıcı Ol"}
+            </Link>
             {canAccessAdmin && (
               <Link
                 href="/admin"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 font-semibold text-purple-700 hover:bg-purple-50"
+                className="rounded-xl px-3 py-2.5 text-slate-900 hover:bg-slate-100"
               >
                 Yönetim Paneli
               </Link>
@@ -280,7 +297,7 @@ export function Navbar() {
                   <Link
                     href="/profil"
                     onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-xl bg-slate-100 py-2.5 text-center text-sm font-semibold text-slate-900"
+                    className="flex-1 rounded-xl bg-blue-50 py-2.5 text-center text-sm font-semibold text-blue-700"
                   >
                     @{username}
                   </Link>
@@ -307,7 +324,7 @@ export function Navbar() {
                   <Link
                     href="/kayit"
                     onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-xl bg-slate-900 py-2.5 text-center font-semibold text-white"
+                    className="flex-1 rounded-xl bg-blue-600 py-2.5 text-center text-white"
                   >
                     Kayıt Ol
                   </Link>

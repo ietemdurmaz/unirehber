@@ -1,24 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Navbar } from "@/components/Navbar";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
-  title: "UniRehber — Üniversite Öğrencileri İçin Barınma, Yurt ve Part-Time İş Platformu",
+  title: "UniRehber — Üniversite Öğrencileri İçin Ev, Yurt ve Part-Time İş Platformu",
   description:
-    "Üniversiteye geçtiğin şehirde doğrulanmış kiralık ev, yurt, part-time iş ilanları ve şehir rehberiyle yeni hayatına güvenle başla.",
+    "6 pilot şehirde onaylı öğrenci evleri, yurtlar, part-time iş ilanları ve şehir rehberi tek adreste.",
 };
 
 export default function RootLayout({
@@ -27,11 +23,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="tr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 pb-14 text-slate-900 lg:pb-0">
+    <html lang="tr" className={`${plusJakarta.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-[#F8FAFC] pb-14 text-slate-900 lg:pb-0">
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

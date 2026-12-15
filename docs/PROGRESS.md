@@ -89,3 +89,17 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - **İlan Detay İyileştirmeleri:** Tek tıkla Telefonla Ara, WhatsApp'tan Yaz ve İlanı Şikayet Et eklendi.
 - **Veritabanı Migration:** `supabase/migration_v2.sql` oluşturuldu (`profiles.username`, `publisher_applications`, `listing_reports`).
 - **Önceki Teknik Düzeltmeler:** Git commit yazarı `ietemdurmaz` olarak ayarlandı (Vercel otomatik deploy engeli kalktı) ve `NEXT_PUBLIC_SUPABASE_URL` otomatik origin normalizasyonu eklendi.
+
+---
+
+## 2026-12-15 — Konsept A (Modern Marketplace Pro Arayüz Yenilemesi)
+
+### Alınan Kararlar
+- 3 görsel tasarım maketi arasından **Konsept A (Modern Marketplace Pro — Saf Beyaz + Kobalt Mavi `#2563EB`)** seçildi.
+
+### Tamamlanan İşler
+- `Plus Jakarta Sans` tipografisi, saf beyaz & buz grisi (`#F8FAFC`) zemin ve kobalt mavi (`#2563EB`) aksiyon paleti tüm siteye uygulandı.
+- Ana sayfa (`/`), Konsept A düzenine göre sekmeli `HeroMarketplaceSearch` (Konaklama / Yarı Zamanlı İş), çift fotoğraflı modern vitrin, güven/istatistik bandı, 3 fotoğraflı platform modülü, 6 pilot şehir, yayınlayıcı çağrısı ve SSS ile yenilendi.
+- `ListingCard` gerçek fotoğraflar, mavi fiyat rozeti ve "✓ Doğrulanmış İlan" etiketiyle yenilendi.
+- `Navbar`, `Footer` ve `MobileBottomNav` Konsept A ile uyumlu hale getirildi.
+- `npm run build` doğrulandı ve `main` dalına push edildi (Vercel otomatik güncellendi).
