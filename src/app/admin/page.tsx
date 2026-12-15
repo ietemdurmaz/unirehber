@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PILOT_CITIES, formatPrice } from "@/data/pilotData";
+import { formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
@@ -23,6 +23,7 @@ interface AdminListingRow {
   university: string;
   price: number;
   price_unit: "ay" | "saat" | "gun";
+  description: string;
   status: "pending" | "approved" | "rejected" | "archived";
 }
 
@@ -37,6 +38,14 @@ interface ApplicationRow {
   status: "pending" | "approved" | "rejected";
 }
 
+interface ReviewRow {
+  id: string;
+  listing_id: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
+
 interface ReportRow {
   id: string;
   listing_id: string;
@@ -45,20 +54,39 @@ interface ReportRow {
   created_at: string;
 }
 
+interface CityRow {
+  slug: string;
+  name: string;
+  plate_code: string;
+  is_active: boolean;
+}
+
 const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "student"];
+
+type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "cities";
 
 export default function AdminPage() {
   const [authState, setAuthState] = useState<
     "loading" | "unauthenticated" | "forbidden" | "authorized"
   >("loading");
   const [currentRole, setCurrentRole] = useState<UserRole>("student");
-  const [activeTab, setActiveTab] = useState<
-    "applications" | "listings" | "users" | "reports"
-  >("applications");
+  const [activeTab, setActiveTab] = useState<AdminTab>("applications");
+
   const [users, setUsers] = useState<ProfileRow[]>([]);
+  const [userSearch, setUserSearch] = useState("");
   const [listings, setListings] = useState<AdminListingRow[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [cities, setCities] = useState<CityRow[]>([]);
+  const [newCityName, setNewCityName] = useState("");
+  const [newCityPlate, setNewCityPlate] = useState("");
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -97,39 +125,52 @@ export default function AdminPage() {
           { data: allProfiles },
           { data: allListings },
           { data: allApps },
+          { data: allReviews },
           { data: allReports },
+          { data: allCities },
         ] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, username, email, city_slug, role")
             .order("created_at", { ascending: false })
-            .limit(50),
+            .limit(100),
           supabase
             .from("listings")
             .select(
-              "id, title, sub_category, city_slug, university, price, price_unit, status"
+              "id, title, sub_category, city_slug, university, price, price_unit, description, status"
             )
             .order("created_at", { ascending: false })
-            .limit(50),
+            .limit(100),
           supabase
             .from("publisher_applications")
             .select(
               "id, user_id, applicant_type, organization_name, city_slug, phone, note, status"
             )
             .order("created_at", { ascending: false })
-            .limit(50),
+            .limit(100),
+          supabase
+            .from("reviews")
+            .select("id, listing_id, rating, comment, created_at")
+            .order("created_at", { ascending: false })
+            .limit(100),
           supabase
             .from("listing_reports")
             .select("id, listing_id, reason, status, created_at")
             .order("created_at", { ascending: false })
-            .limit(50),
+            .limit(100),
+          supabase
+            .from("cities")
+            .select("slug, name, plate_code, is_active")
+            .order("plate_code", { ascending: true }),
         ]);
 
         if (!active) return;
         if (allProfiles) setUsers(allProfiles as ProfileRow[]);
         if (allListings) setListings(allListings as AdminListingRow[]);
         if (allApps) setApplications(allApps as ApplicationRow[]);
+        if (allReviews) setReviews(allReviews as ReviewRow[]);
         if (allReports) setReports(allReports as ReportRow[]);
+        if (allCities) setCities(allCities as CityRow[]);
       } catch {
         if (active) setAuthState("unauthenticated");
       }
@@ -140,6 +181,11 @@ export default function AdminPage() {
       active = false;
     };
   }, []);
+
+  const flash = (msg: string) => {
+    setActionMsg(msg);
+    setTimeout(() => setActionMsg(null), 3500);
+  };
 
   const handleRoleChange = async (userId: string, nextRole: UserRole) => {
     const supabase = createClient();
@@ -152,12 +198,13 @@ export default function AdminPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, role: nextRole } : u))
       );
+      flash("Kullanıcı rolü güncellendi.");
     }
   };
 
   const handleListingStatus = async (
     listingId: string,
-    status: "approved" | "rejected"
+    status: "approved" | "rejected" | "archived"
   ) => {
     const supabase = createClient();
     const { error } = await supabase
@@ -169,6 +216,47 @@ export default function AdminPage() {
       setListings((prev) =>
         prev.map((item) => (item.id === listingId ? { ...item, status } : item))
       );
+      flash(`İlan durumu güncellendi: ${status}`);
+    }
+  };
+
+  const handleSaveListingEdit = async (listingId: string) => {
+    const supabase = createClient();
+    const nextPrice = Number(editPrice) || 0;
+    const { error } = await supabase
+      .from("listings")
+      .update({
+        title: editTitle.trim(),
+        price: nextPrice,
+        description: editDescription.trim(),
+        summary: editDescription.trim().slice(0, 140),
+      })
+      .eq("id", listingId);
+
+    if (!error) {
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === listingId
+            ? {
+                ...item,
+                title: editTitle.trim(),
+                price: nextPrice,
+                description: editDescription.trim(),
+              }
+            : item
+        )
+      );
+      setEditingId(null);
+      flash("İlan güncellendi.");
+    }
+  };
+
+  const handleDeleteListing = async (listingId: string) => {
+    const supabase = createClient();
+    const { error } = await supabase.from("listings").delete().eq("id", listingId);
+    if (!error) {
+      setListings((prev) => prev.filter((item) => item.id !== listingId));
+      flash("İlan kalıcı olarak silindi.");
     }
   };
 
@@ -186,7 +274,6 @@ export default function AdminPage() {
       setApplications((prev) =>
         prev.map((a) => (a.id === app.id ? { ...a, status } : a))
       );
-
       if (status === "approved") {
         await supabase
           .from("profiles")
@@ -199,7 +286,31 @@ export default function AdminPage() {
               : u
           )
         );
+        flash("Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı.");
+      } else {
+        flash("Başvuru reddedildi.");
       }
+    }
+  };
+
+  const handleDeleteApplication = async (appId: string) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("publisher_applications")
+      .delete()
+      .eq("id", appId);
+    if (!error) {
+      setApplications((prev) => prev.filter((a) => a.id !== appId));
+      flash("Başvuru silindi.");
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    const supabase = createClient();
+    const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
+    if (!error) {
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      flash("Yorum kaldırıldı.");
     }
   };
 
@@ -209,11 +320,76 @@ export default function AdminPage() {
       .from("listing_reports")
       .update({ status: "resolved" })
       .eq("id", reportId);
-
     if (!error) {
       setReports((prev) =>
         prev.map((r) => (r.id === reportId ? { ...r, status: "resolved" } : r))
       );
+      flash("Şikayet çözüldü olarak işaretlendi.");
+    }
+  };
+
+  const handleDeleteReport = async (reportId: string) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("listing_reports")
+      .delete()
+      .eq("id", reportId);
+    if (!error) {
+      setReports((prev) => prev.filter((r) => r.id !== reportId));
+      flash("Şikayet kaydı silindi.");
+    }
+  };
+
+  const handleToggleCity = async (city: CityRow) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("cities")
+      .update({ is_active: !city.is_active })
+      .eq("slug", city.slug);
+
+    if (!error) {
+      setCities((prev) =>
+        prev.map((c) =>
+          c.slug === city.slug ? { ...c, is_active: !city.is_active } : c
+        )
+      );
+      flash(`${city.name} durumu güncellendi.`);
+    }
+  };
+
+  const handleAddCity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCityName.trim() || !newCityPlate.trim()) return;
+    const slug = newCityName
+      .trim()
+      .toLowerCase()
+      .replace(/ı/g, "i")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
+      .replace(/[^a-z0-9]/g, "");
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("cities")
+      .insert({
+        slug,
+        name: newCityName.trim(),
+        plate_code: newCityPlate.trim(),
+        is_active: true,
+      })
+      .select("slug, name, plate_code, is_active")
+      .single();
+
+    if (!error && data) {
+      setCities((prev) => [...prev, data as CityRow]);
+      setNewCityName("");
+      setNewCityPlate("");
+      flash("Yeni pilot şehir eklendi.");
+    } else {
+      flash("Şehir eklenemedi (Admin/Kurucu yetkisi ve v3 SQL gerekir).");
     }
   };
 
@@ -242,7 +418,7 @@ export default function AdminPage() {
             {authState === "unauthenticated" && (
               <Link
                 href="/giris"
-                className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
               >
                 Giriş Yap
               </Link>
@@ -259,8 +435,13 @@ export default function AdminPage() {
     );
   }
 
-  const pendingApps = applications.filter((a) => a.status === "pending").length;
-  const openReports = reports.filter((r) => r.status === "open").length;
+  const filteredUsers = users.filter((u) => {
+    if (!userSearch.trim()) return true;
+    const q = userSearch.trim().toLowerCase();
+    return `${u.username ?? ""} ${u.full_name} ${u.city_slug ?? ""} ${u.role}`
+      .toLowerCase()
+      .includes(q);
+  });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -272,63 +453,61 @@ export default function AdminPage() {
             {ROLE_HIERARCHY[currentRole].label} Oturumu
           </span>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-            UniRehber Yönetim Paneli
+            Tam Yetkili Yönetim Merkezi
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Yayınlayıcı başvuruları, ilan onayları, rol hiyerarşisi ve şikayet yönetimi.
+            Başvurular, ilanlar, kullanıcılar, yorumlar, şikayetler ve pilot şehirlerin tüm
+            denetimi.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-center">
-            <span className="block text-xs text-slate-500">Pilot Şehir</span>
-            <strong className="text-lg text-slate-900">{PILOT_CITIES.length}</strong>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-center">
-            <span className="block text-xs text-slate-500">Bekleyen Başvuru</span>
-            <strong className="text-lg text-indigo-600">{pendingApps}</strong>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-center">
-            <span className="block text-xs text-slate-500">Açık Şikayet</span>
-            <strong className="text-lg text-rose-600">{openReports}</strong>
-          </div>
-        </div>
+        <Link
+          href="/ilan-ekle"
+          className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700"
+        >
+          + Yeni İlan Ekle
+        </Link>
       </div>
 
+      {actionMsg && (
+        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">
+          {actionMsg}
+        </div>
+      )}
+
       {/* Sekmeler */}
-      <div className="mt-8 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {[
-          { key: "applications", label: `Yayınlayıcı Başvuruları (${applications.length})` },
-          { key: "listings", label: `İlanlar (${listings.length})` },
-          { key: "users", label: `Kullanıcılar & Roller (${users.length})` },
-          { key: "reports", label: `Şikayetler (${reports.length})` },
-        ].map((tab) => (
+      <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        {(
+          [
+            ["applications", `Başvurular (${applications.length})`],
+            ["listings", `İlanlar (${listings.length})`],
+            ["users", `Kullanıcılar (${users.length})`],
+            ["reviews", `Yorumlar (${reviews.length})`],
+            ["reports", `Şikayetler (${reports.length})`],
+            ["cities", `Pilot Şehirler (${cities.length})`],
+          ] as [AdminTab, string][]
+        ).map(([key, label]) => (
           <button
-            key={tab.key}
+            key={key}
             type="button"
-            onClick={() =>
-              setActiveTab(
-                tab.key as "applications" | "listings" | "users" | "reports"
-              )
-            }
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              activeTab === tab.key
-                ? "bg-slate-900 text-white"
+            onClick={() => setActiveTab(key)}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              activeTab === key
+                ? "bg-blue-600 text-white"
                 : "bg-white text-slate-600 hover:bg-slate-100"
             }`}
           >
-            {tab.label}
+            {label}
           </button>
         ))}
       </div>
 
-      {/* Sekme 1: Yayınlayıcı Başvuruları */}
+      {/* 1. Yayınlayıcı Başvuruları */}
       {activeTab === "applications" && (
         <section className="mt-6 space-y-3">
           {applications.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Henüz Yayınlayıcı Başvurusu yok. `/basvuru` üzerinden gelen başvurular burada
-              görünecek.
+              Henüz Yayınlayıcı Başvurusu bulunmuyor.
             </div>
           ) : (
             applications.map((app) => (
@@ -338,26 +517,12 @@ export default function AdminPage() {
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">
+                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700">
                       {app.applicant_type}
                     </span>
-                    <span className="font-medium capitalize text-slate-500">
-                      {app.city_slug}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-semibold ${
-                        app.status === "approved"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : app.status === "rejected"
-                          ? "bg-rose-50 text-rose-700"
-                          : "bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {app.status === "approved"
-                        ? "Onaylandı (Yayınlayıcı)"
-                        : app.status === "rejected"
-                        ? "Reddedildi"
-                        : "İnceleme Bekliyor"}
+                    <span className="capitalize text-slate-500">{app.city_slug}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                      {app.status}
                     </span>
                   </div>
                   <h3 className="mt-1.5 font-bold text-slate-900">
@@ -367,20 +532,27 @@ export default function AdminPage() {
                   <p className="mt-1 text-xs text-slate-400">Tel: {app.phone}</p>
                 </div>
 
-                <div className="flex shrink-0 gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => handleApplicationDecision(app, "approved")}
-                    className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                   >
-                    Onayla &amp; Yayınlayıcı Yap
+                    Onayla (Yayınlayıcı Yap)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApplicationDecision(app, "rejected")}
-                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Reddet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteApplication(app.id)}
+                    className="rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    Sil
                   </button>
                 </div>
               </div>
@@ -389,66 +561,134 @@ export default function AdminPage() {
         </section>
       )}
 
-      {/* Sekme 2: İlanlar */}
+      {/* 2. İlan Yönetimi (Onayla / Reddet / Arşivle / Düzenle / Sil) */}
       {activeTab === "listings" && (
         <section className="mt-6 space-y-3">
           {listings.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Henüz veritabanına eklenmiş ilan yok.
+              Veritabanında henüz ilan yok.
             </div>
           ) : (
             listings.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+                className="rounded-2xl border border-slate-200 bg-white p-5"
               >
-                <div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="capitalize text-slate-500">
-                      {item.city_slug} · {item.sub_category}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-semibold ${
-                        item.status === "approved"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : item.status === "rejected"
-                          ? "bg-rose-50 text-rose-700"
-                          : "bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+                {editingId === item.id ? (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
+                    />
+                    <input
+                      type="number"
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(e.target.value)}
+                      className="w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    <textarea
+                      rows={3}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveListingEdit(item.id)}
+                        className="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="rounded-xl border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600"
+                      >
+                        Vazgeç
+                      </button>
+                    </div>
                   </div>
-                  <h3 className="mt-1 font-semibold text-slate-900">{item.title}</h3>
-                  <p className="text-xs text-slate-500">
-                    {item.university} · {formatPrice(item.price, item.price_unit)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleListingStatus(item.id, "approved")}
-                    className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    Onayla
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleListingStatus(item.id, "rejected")}
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                  >
-                    Reddet
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="capitalize text-slate-500">
+                          {item.city_slug} · {item.sub_category}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-semibold ${
+                            item.status === "approved"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : item.status === "rejected"
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 font-bold text-slate-900">{item.title}</h3>
+                      <p className="text-xs text-slate-500">
+                        {item.university} · {formatPrice(item.price, item.price_unit)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleListingStatus(item.id, "approved")}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Onayla
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleListingStatus(item.id, "archived")}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                      >
+                        Arşivle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(item.id);
+                          setEditTitle(item.title);
+                          setEditPrice(String(item.price));
+                          setEditDescription(item.description);
+                        }}
+                        className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"
+                      >
+                        Düzenle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteListing(item.id)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))
           )}
         </section>
       )}
 
-      {/* Sekme 3: Kullanıcılar & Roller */}
+      {/* 3. Kullanıcılar & Roller */}
       {activeTab === "users" && (
         <section className="mt-6">
+          <input
+            type="text"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Kullanıcı adı, isim, şehir veya rol ara..."
+            className="mb-4 w-full max-w-sm rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
+          />
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
@@ -460,7 +700,7 @@ export default function AdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {users.map((user) => {
+                {filteredUsers.map((user) => {
                   const roleInfo = ROLE_HIERARCHY[user.role] ?? ROLE_HIERARCHY.student;
                   return (
                     <tr key={user.id}>
@@ -508,7 +748,43 @@ export default function AdminPage() {
         </section>
       )}
 
-      {/* Sekme 4: Şikayetler */}
+      {/* 4. Yorum Moderasyonu */}
+      {activeTab === "reviews" && (
+        <section className="mt-6 space-y-3">
+          {reviews.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+              Henüz öğrenci yorumu yok.
+            </div>
+          ) : (
+            reviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <span className="text-xs font-bold text-amber-600">
+                    {"★".repeat(rev.rating)} ({rev.rating}/5)
+                  </span>
+                  <p className="mt-1 text-sm text-slate-800">{rev.comment}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    İlan: {rev.listing_id} ·{" "}
+                    {new Date(rev.created_at).toLocaleDateString("tr-TR")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteReview(rev.id)}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700"
+                >
+                  Yorumu Sil
+                </button>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* 5. Şikayetler */}
       {activeTab === "reports" && (
         <section className="mt-6 space-y-3">
           {reports.length === 0 ? (
@@ -527,18 +803,93 @@ export default function AdminPage() {
                   </span>
                   <p className="mt-1 text-sm text-slate-800">{rep.reason}</p>
                 </div>
-                {rep.status === "open" && (
+                <div className="flex gap-2">
+                  {rep.status === "open" && (
+                    <button
+                      type="button"
+                      onClick={() => handleResolveReport(rep.id)}
+                      className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Çözüldü İşaretle
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleResolveReport(rep.id)}
-                    className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white"
+                    onClick={() => handleDeleteReport(rep.id)}
+                    className="rounded-xl border border-rose-200 px-3.5 py-1.5 text-xs font-semibold text-rose-600"
                   >
-                    Çözüldü İşaretle
+                    Sil
                   </button>
-                )}
+                </div>
               </div>
             ))
           )}
+        </section>
+      )}
+
+      {/* 6. Pilot Şehir Yönetimi */}
+      {activeTab === "cities" && (
+        <section className="mt-6 space-y-6">
+          {hasMinimumRole(currentRole, "admin") && (
+            <form
+              onSubmit={handleAddCity}
+              className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+            >
+              <input
+                required
+                type="text"
+                value={newCityName}
+                onChange={(e) => setNewCityName(e.target.value)}
+                placeholder="Yeni şehir adı (Örn: Eskişehir)"
+                className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+              />
+              <input
+                required
+                type="text"
+                value={newCityPlate}
+                onChange={(e) => setNewCityPlate(e.target.value)}
+                placeholder="Plaka (Örn: 26)"
+                className="w-32 rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
+              >
+                + Pilot Şehir Ekle
+              </button>
+            </form>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {cities.map((city) => (
+              <div
+                key={city.slug}
+                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">
+                    {city.plate_code} · {city.name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {city.is_active ? "Aktif Pilot Şehir" : "Pasif"}
+                  </p>
+                </div>
+                {hasMinimumRole(currentRole, "admin") && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCity(city)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      city.is_active
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {city.is_active ? "Aktif" : "Pasif"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </div>

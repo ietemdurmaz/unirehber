@@ -1,4 +1,4 @@
-import { PILOT_CITIES, SAMPLE_LISTINGS } from "@/data/pilotData";
+import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { Listing, ListingCategory, PilotCitySlug } from "@/types/listing";
 
@@ -21,7 +21,7 @@ interface DbListingRow {
   created_at: string;
 }
 
-function mapDbRowToListing(row: DbListingRow): Listing {
+export function mapDbRowToListing(row: DbListingRow): Listing {
   const city = PILOT_CITIES.find((c) => c.slug === row.city_slug);
   return {
     id: row.id,
@@ -56,13 +56,33 @@ export async function fetchApprovedListings(): Promise<Listing[]> {
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (error || !data || data.length === 0) {
-      return SAMPLE_LISTINGS;
+    if (error || !data) {
+      return [];
     }
 
-    const liveListings = (data as DbListingRow[]).map(mapDbRowToListing);
-    return [...liveListings, ...SAMPLE_LISTINGS];
+    return (data as DbListingRow[]).map(mapDbRowToListing);
   } catch {
-    return SAMPLE_LISTINGS;
+    return [];
+  }
+}
+
+export async function fetchListingById(id: string): Promise<Listing | null> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("listings")
+      .select(
+        "id, title, category, sub_category, city_slug, district, university, distance_to_campus, price, price_unit, summary, description, features, contact_name, contact_phone, created_at"
+      )
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error || !data) {
+      return null;
+    }
+
+    return mapDbRowToListing(data as DbListingRow);
+  } catch {
+    return null;
   }
 }

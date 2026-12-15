@@ -1,22 +1,61 @@
+"use client";
+
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ListingInteractions } from "@/components/ListingInteractions";
-import { formatPrice, getListingById, SAMPLE_LISTINGS } from "@/data/pilotData";
+import { formatPrice } from "@/data/pilotData";
+import { fetchListingById } from "@/lib/listings";
+import { Listing } from "@/types/listing";
 
-export function generateStaticParams() {
-  return SAMPLE_LISTINGS.map((item) => ({ id: item.id }));
-}
+function IlanDetayContent() {
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function IlanDetayPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  const listing = getListingById(id);
+  useEffect(() => {
+    let active = true;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    fetchListingById(id).then((item) => {
+      if (active) {
+        setListing(item);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+        <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+      </div>
+    );
+  }
 
   if (!listing) {
-    notFound();
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xs">
+          <h1 className="text-xl font-bold text-slate-900">İlan Bulunamadı</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Bu ilan kaldırılmış, henüz onaylanmamış veya geçersiz bir bağlantıya ait olabilir.
+          </p>
+          <Link
+            href="/kesfet"
+            className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            İlanlara Dön
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const backHref = listing.category === "part-time" ? "/is-ilanlari" : "/barinma";
@@ -25,14 +64,14 @@ export default async function IlanDetayPage({
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <Link
         href={backHref}
-        className="inline-flex items-center text-sm font-medium text-indigo-600 hover:underline"
+        className="inline-flex items-center text-sm font-semibold text-blue-600 hover:underline"
       >
         ← İlanlara Dön
       </Link>
 
-      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
             {listing.subCategory} · {listing.cityName}
           </span>
           <span className="text-xs text-slate-400">{listing.postedAt}</span>
@@ -42,11 +81,11 @@ export default async function IlanDetayPage({
           {listing.title}
         </h1>
 
-        <p className="mt-2 text-xl font-bold text-indigo-600">
+        <p className="mt-2 text-xl font-extrabold text-blue-600">
           {formatPrice(listing.price, listing.priceUnit)}
         </p>
 
-        <div className="mt-6 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2">
+        <div className="mt-6 grid gap-3 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2">
           <div>
             <span className="block text-xs text-slate-400">Konum</span>
             <strong>
@@ -65,21 +104,9 @@ export default async function IlanDetayPage({
 
         <div className="mt-6">
           <h2 className="text-base font-bold text-slate-900">İlan Açıklaması</h2>
-          <p className="mt-2 leading-relaxed text-slate-600">{listing.description}</p>
-        </div>
-
-        <div className="mt-6">
-          <h2 className="text-base font-bold text-slate-900">Öne Çıkan Özellikler</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {listing.features.map((feature) => (
-              <span
-                key={feature}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
-              >
-                {feature}
-              </span>
-            ))}
-          </div>
+          <p className="mt-2 whitespace-pre-line leading-relaxed text-slate-600">
+            {listing.description}
+          </p>
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
@@ -96,5 +123,19 @@ export default async function IlanDetayPage({
         />
       </div>
     </div>
+  );
+}
+
+export default function IlanDetayPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+          <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+        </div>
+      }
+    >
+      <IlanDetayContent />
+    </Suspense>
   );
 }

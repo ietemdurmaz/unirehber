@@ -103,3 +103,13 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - `ListingCard` gerçek fotoğraflar, mavi fiyat rozeti ve "✓ Doğrulanmış İlan" etiketiyle yenilendi.
 - `Navbar`, `Footer` ve `MobileBottomNav` Konsept A ile uyumlu hale getirildi.
 - `npm run build` doğrulandı ve `main` dalına push edildi (Vercel otomatik güncellendi).
+
+---
+
+## 2026-12-15 — Sıfır Sahte Veri, Pilot Bilgilendirme Bandı ve Tam Yetkili `/admin`
+
+### Tamamlanan İşler
+- **Pilot / Deneme Sürümü Bilgilendirmesi:** Sitenin en üstüne `PilotBanner` eklendi ve `/katki` (Pilot Süreç & Katkı Sayfası) oluşturuldu.
+- **Sıfır Sahte Veri:** `SAMPLE_LISTINGS` tamamen silindi. `/kesfet`, `/barinma`, `/is-ilanlari` ve `/ilan/[id]` yalnızca gerçek Supabase veritabanından onaylı ilanları çeker; ilan yoksa dürüst boş durum ekranı gösterilir.
+- **Tam Yetkili Yönetim Merkezi (`/admin`):** 6 sekme eklendi — Başvurular (onayla/reddet/sil), İlanlar (onayla/arşivle/satır içi düzenle/kalıcı sil), Kullanıcılar (arama + rol değiştirme), Yorum Moderasyonu (silme), Şikayetler (çözüldü/sil) ve Pilot Şehir Yönetimi (aktif/pasif + yeni şehir ekleme).
+- **Veritabanı Migration:** `supabase/migration_v3_admin.sql` eklendi.

@@ -133,9 +133,9 @@ export default function HomePage() {
               </p>
             </div>
             <div className="p-5">
-              <p className="text-2xl font-extrabold text-slate-900">14+ Kampüs</p>
+              <p className="text-2xl font-extrabold text-slate-900">Pilot / Beta</p>
               <p className="mt-0.5 text-xs font-medium text-slate-500">
-                Ev, Yurt ve İş Çevresi
+                Sıfır Sahte Veri İlkesi
               </p>
             </div>
             <div className="p-5">

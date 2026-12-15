@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ListingCard } from "@/components/ListingCard";
-import { PILOT_CITIES, SAMPLE_LISTINGS } from "@/data/pilotData";
+import { PILOT_CITIES } from "@/data/pilotData";
 import { fetchApprovedListings } from "@/lib/listings";
 import { Listing, ListingCategory, PilotCitySlug } from "@/types/listing";
 
@@ -17,7 +18,8 @@ export function ListingExplorer({
   initialCity = "all",
   initialType = "all",
 }: ListingExplorerProps) {
-  const [allListings, setAllListings] = useState<Listing[]>(SAMPLE_LISTINGS);
+  const [allListings, setAllListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCity, setSelectedCity] = useState<string>(initialCity);
   const [selectedType, setSelectedType] = useState<string>(initialType);
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default");
@@ -26,7 +28,10 @@ export function ListingExplorer({
   useEffect(() => {
     let active = true;
     fetchApprovedListings().then((items) => {
-      if (active) setAllListings(items);
+      if (active) {
+        setAllListings(items);
+        setLoading(false);
+      }
     });
     return () => {
       active = false;
@@ -109,7 +114,7 @@ export function ListingExplorer({
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
                 <option value="all">Tümü</option>
                 <option value="ev-oda">Kiralık Ev / Oda</option>
@@ -127,8 +132,8 @@ export function ListingExplorer({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Örn: Yalnızbağ, Beşiktaş, barista, eşyalı..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+              placeholder="Örn: kampüs, yurt, 1+1, barista..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -141,9 +146,9 @@ export function ListingExplorer({
               onChange={(e) =>
                 setSortBy(e.target.value as "default" | "price-asc" | "price-desc")
               }
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
             >
-              <option value="default">Önerilen</option>
+              <option value="default">En Yeni</option>
               <option value="price-asc">En Düşük Fiyat</option>
               <option value="price-desc">En Yüksek Fiyat</option>
             </select>
@@ -153,7 +158,14 @@ export function ListingExplorer({
 
       <div className="mt-6 flex items-center justify-between text-sm text-slate-500">
         <span>
-          <strong className="text-slate-900">{filteredListings.length}</strong> ilan listeleniyor
+          {loading ? (
+            "Gerçek ilanlar yükleniyor..."
+          ) : (
+            <>
+              <strong className="text-slate-900">{filteredListings.length}</strong> onaylı
+              ilan listeleniyor
+            </>
+          )}
         </span>
         {(selectedCity !== "all" || selectedType !== "all" || query || sortBy !== "default") && (
           <button
@@ -164,21 +176,45 @@ export function ListingExplorer({
               setSortBy("default");
               setQuery("");
             }}
-            className="font-semibold text-indigo-600 hover:underline"
+            className="font-semibold text-blue-600 hover:underline"
           >
             Filtreleri Sıfırla
           </button>
         )}
       </div>
 
-      {filteredListings.length === 0 ? (
+      {loading ? (
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white"
+            />
+          ))}
+        </div>
+      ) : filteredListings.length === 0 ? (
         <div className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-base font-semibold text-slate-800">
-            Seçtiğin kriterlere uygun ilan bulunamadı.
+          <p className="text-base font-bold text-slate-900">
+            Henüz onaylanmış gerçek ilan bulunmuyor.
           </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Başka bir şehir seçebilir veya arama kelimesini sadeleştirebilirsin.
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            Platformumuz pilot aşamasındadır ve hiçbir sahte/örnek veri kullanılmaz. İlk
+            gerçek ilanı paylaşmak için Yayınlayıcı Başvurusu yapabilirsin.
           </p>
+          <div className="mt-5 flex justify-center gap-3">
+            <Link
+              href="/basvuru"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700"
+            >
+              Yayınlayıcı Başvurusu Yap
+            </Link>
+            <Link
+              href="/katki"
+              className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Pilot Süreç Hakkında
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
