@@ -48,3 +48,12 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - 6 pilot şehir için `supabase/seed.sql` hazırlandı.
 - Etkileşimli Yönetici Paneli (`/admin`) ve İlan Ekleme formu (`/ilan-ekle`) eklendi, Navbar güncellendi.
 - `npm run build` doğrulandı ve `main` dalına push edildi.
+
+---
+
+## 2026-12-15 — Arayüz Yenileme & Yönetici Paneli Güvenliği
+
+### Tamamlanan İşler
+- **Sade & Modern Arayüz:** Ana sayfa (`HeroSearch` arama çubuğu + ferah beyaz/slate tasarım), `Navbar`, `Footer` ve `ListingCard` sadeleştirilip modernize edildi.
+- **Gerçek Supabase Auth:** `/giris` ve `/kayit` sayfaları gerçek `supabase.auth.signInWithPassword` ve `supabase.auth.signUp` ile bağlandı; `Navbar` aktif oturumu ve çıkış butonunu gösterecek şekilde güncellendi.
+- **Kilitli Yönetim Paneli (`/admin`):** Herkese açık "Yönetim Paneli" linki Navbar'dan kaldırıldı (yalnızca `founder`, `admin`, `moderator` rollerine görünür). Yetkisiz veya giriş yapmamış kullanıcılar `/admin` sayfasına girdiğinde `403 Yetkisiz Erişim` ekranı ile engellenir.
