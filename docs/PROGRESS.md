@@ -33,3 +33,18 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - Mobil uyumlu `Navbar`, `Footer`, `ListingCard` ve anlık filtreleme sağlayan `ListingExplorer` bileşenleri geliştirildi.
 - Ana sayfa (`/`), Barınma (`/barinma`), Part-Time İşler (`/is-ilanlari`), İlan Detay (`/ilan/[id]`), Giriş (`/giris`) ve Kayıt (`/kayit`) sayfaları oluşturuldu.
 - `npm run build` doğrulandı ve `main` dalına push edildi.
+
+---
+
+## 2026-12-15 — Faz 2 (Supabase Şeması, Hesap Hiyerarşisi ve Yönetici Paneli)
+
+### Alınan Kararlar
+- **Hesap Hiyerarşisi (5 Seviye):** `founder` (Kurucu) > `admin` (Admin) > `moderator` (Yönetici) > `publisher` (Yayınlayıcı) > `student` (Öğrenci).
+- **Canlı Önizleme:** Next.js geliştirme sunucusu port `3000` üzerinde canlı önizleme için açıldı.
+
+### Tamamlanan İşler (Faz 2)
+- Rol hiyerarşisi ve yetki matrisi tanımlandı (`src/types/roles.ts`).
+- `profiles`, `cities`, `listings`, `favorites`, `reviews` tabloları, otomatik profil trigger'ı ve RLS güvenlik politikalarıyla `supabase/schema.sql` oluşturuldu.
+- 6 pilot şehir için `supabase/seed.sql` hazırlandı.
+- Etkileşimli Yönetici Paneli (`/admin`) ve İlan Ekleme formu (`/ilan-ekle`) eklendi, Navbar güncellendi.
+- `npm run build` doğrulandı ve `main` dalına push edildi.

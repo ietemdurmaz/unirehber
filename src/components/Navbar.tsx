@@ -23,8 +23,11 @@ export function Navbar() {
           <Link href="/is-ilanlari" className="transition hover:text-indigo-600">
             Part-Time İşler
           </Link>
-          <Link href="/#pilot-sehirler" className="transition hover:text-indigo-600">
-            Pilot Şehirler
+          <Link href="/ilan-ekle" className="transition hover:text-indigo-600">
+            İlan Ekle
+          </Link>
+          <Link href="/admin" className="transition hover:text-indigo-600">
+            Yönetim Paneli
           </Link>
         </nav>
 

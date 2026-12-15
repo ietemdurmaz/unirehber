@@ -33,9 +33,9 @@
 | :--- | :--- | :--- |
 | **Faz 0** | Proje kurulumu, Supabase istemci altyapısı, `README.md` ve `docs/PROGRESS.md` | ✅ Tamamlandı |
 | **Faz 1** | Tasarım sistemi, mobil uyumlu ana iskelet ve 6 pilot şehir prototipi | ✅ Tamamlandı |
-| **Faz 2** | Supabase veritabanı şeması ve gerçek veri bağlantısı | ⏳ Bekliyor |
-| **Faz 3** | Kullanıcı oturumu (Auth), ilan ekleme, ilanlarım ve favoriler | ⏳ Bekliyor |
-| **Faz 4** | Yorum/Puanlama, testler, güvenlik (RLS) ve canlıya alma | ⏳ Bekliyor |
+| **Faz 2** | Supabase SQL şeması, 5 seviyeli rol hiyerarşisi, Yönetici Paneli (`/admin`) ve İlan Ekle (`/ilan-ekle`) | ✅ Tamamlandı |
+| **Faz 3** | Canlı Supabase Auth bağlantısı, gerçek DB okuma/yazma, ilanlarım ve favoriler | ⏳ Bekliyor |
+| **Faz 4** | Yorum/Puanlama, testler, güvenlik (RLS) doğrulaması ve canlıya alma | ⏳ Bekliyor |
 
 Detaylı adım ve karar günlüğü için: [docs/PROGRESS.md](./docs/PROGRESS.md)
 
