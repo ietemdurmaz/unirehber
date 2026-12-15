@@ -5,7 +5,7 @@
 ## Özellikler (Planlanan)
 
 ### MVP
-- **Şehir & Üniversite Seçimi:** Pilot şehirle başlangıç, ardından tüm Türkiye şehirleri.
+- **Şehir & Üniversite Seçimi:** 6 pilot şehirle başlangıç (**Erzincan, İstanbul, Ankara, Manisa, Kocaeli, Hakkari**), ardından tüm Türkiye şehirleri.
 - **Barınma (Kiralık Ev / Oda & Yurtlar):** Fiyat, üniversiteye yakınlık ve tür (1+1, ev arkadaşı, KYK, özel yurt, kız/erkek/karma) filtreleri.
 - **Part-Time İş İlanları:** Kategori (kafe, kurye, özel ders, uzaktan/freelance, kampüs içi), çalışma saatleri ve ücret filtreleri.
 - **Kullanıcı Hesabı & Oturum (Supabase Auth):** Kayıt ol, giriş yap, profil yönetimi.
@@ -32,7 +32,7 @@
 | Faz | Açıklama | Durum |
 | :--- | :--- | :--- |
 | **Faz 0** | Proje kurulumu, Supabase istemci altyapısı, `README.md` ve `docs/PROGRESS.md` | ✅ Tamamlandı |
-| **Faz 1** | Tasarım sistemi, mobil uyumlu ana iskelet ve pilot şehir prototipi | ⏳ Bekliyor |
+| **Faz 1** | Tasarım sistemi, mobil uyumlu ana iskelet ve 6 pilot şehir prototipi | ✅ Tamamlandı |
 | **Faz 2** | Supabase veritabanı şeması ve gerçek veri bağlantısı | ⏳ Bekliyor |
 | **Faz 3** | Kullanıcı oturumu (Auth), ilan ekleme, ilanlarım ve favoriler | ⏳ Bekliyor |
 | **Faz 4** | Yorum/Puanlama, testler, güvenlik (RLS) ve canlıya alma | ⏳ Bekliyor |

@@ -20,3 +20,16 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - `.env.example` şablonu eklendi.
 - `README.md` ve `docs/PROGRESS.md` oluşturuldu.
 - `npm run build` ile derleme doğrulandı ve ilk commit `main` dalına push edildi.
+
+---
+
+## 2026-12-15 — Faz 1 (Tasarım Sistemi ve 6 Pilot Şehir Prototipi)
+
+### Alınan Kararlar
+- **Pilot Şehirler (6):** Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari.
+
+### Tamamlanan İşler (Faz 1)
+- 6 pilot şehir, üniversiteleri ve örnek ev/yurt/part-time iş ilanları oluşturuldu (`src/types/listing.ts`, `src/data/pilotData.ts`).
+- Mobil uyumlu `Navbar`, `Footer`, `ListingCard` ve anlık filtreleme sağlayan `ListingExplorer` bileşenleri geliştirildi.
+- Ana sayfa (`/`), Barınma (`/barinma`), Part-Time İşler (`/is-ilanlari`), İlan Detay (`/ilan/[id]`), Giriş (`/giris`) ve Kayıt (`/kayit`) sayfaları oluşturuldu.
+- `npm run build` doğrulandı ve `main` dalına push edildi.
