@@ -25,7 +25,8 @@
 --     Insert'te status = 'open' zorunlu.
 --  7. publisher_applications: kullanıcı başına tek 'pending' başvuru (eski pending kopyalar 'rejected'),
 --     uzunluk limitleri, insert'te status = 'pending' zorunlu.
---  8. listings uzunluk CHECK'leri (NOT VALID: eski satırlar doğrulanmaz, yeni yazımlar doğrulanır)
+--  8. listings uzunluk CHECK'leri (NOT VALID eklenir, sonra VALIDATE denenir; eski satır ihlal ediyorsa
+--     WARNING basılır ve kısıt NOT VALID kalır — o satırlar düzeltilmeden güncellenemez)
 --     ve sık sorgular için indeksler. Politikalarda (select auth.uid()) initplan formu.
 --  9. contact_phone bilinçli olarak herkese açık kalır (ürün kararı: ilan iletişimi).
 -- 10. handle_new_user: city_slug cities tablosunda yoksa yok sayılır; username çakışması kaydı
@@ -276,6 +277,7 @@ begin
       create table if not exists public.listing_reports_legacy as
         select * from public.listing_reports with no data;
       alter table public.listing_reports_legacy enable row level security;
+      revoke all on public.listing_reports_legacy from anon, authenticated;
       comment on table public.listing_reports_legacy is
         'v4: listing_id hiçbir ilana denk gelmeyen eski şikayetler (uuid FK geçişinde taşındı). Sadece service role.';
 
@@ -299,10 +301,6 @@ alter table public.listing_reports drop constraint if exists listing_reports_lis
 alter table public.listing_reports add constraint listing_reports_listing_id_fkey
   foreign key (listing_id) references public.listings(id) on delete cascade;
 
-alter table public.listing_reports drop constraint if exists listing_reports_reason_length;
-alter table public.listing_reports add constraint listing_reports_reason_length
-  check (char_length(btrim(reason)) between 3 and 1000) not valid;
-
 update public.listing_reports r
 set status = 'resolved'
 where r.status = 'open'
@@ -313,6 +311,10 @@ where r.status = 'open'
       and newer.listing_id = r.listing_id
       and (newer.created_at, newer.id) > (r.created_at, r.id)
   );
+
+alter table public.listing_reports drop constraint if exists listing_reports_reason_length;
+alter table public.listing_reports add constraint listing_reports_reason_length
+  check (char_length(btrim(reason)) between 3 and 1000) not valid;
 
 create unique index if not exists listing_reports_one_open_per_user
   on public.listing_reports (user_id, listing_id) where status = 'open';
@@ -338,6 +340,26 @@ alter table public.publisher_applications add constraint publisher_applications_
   check (char_length(btrim(organization_name)) between 2 and 150
          and char_length(btrim(phone)) between 7 and 30
          and char_length(note) <= 2000) not valid;
+
+-- NOT VALID CHECK'leri doğrula; eski ihlal eden satır varsa uyar (o satırlar düzeltilene kadar
+-- güncellenemez: düzeltip `alter table ... validate constraint ...` çalıştırın).
+do $$
+declare
+  c record;
+begin
+  for c in
+    select conrelid::regclass as tbl, conname
+    from pg_constraint
+    where connamespace = 'public'::regnamespace and contype = 'c' and not convalidated
+  loop
+    begin
+      execute format('alter table %s validate constraint %I', c.tbl, c.conname);
+    exception when check_violation then
+      raise warning 'v4: % tablosunda % kısıtını ihlal eden eski satırlar var; düzeltip VALIDATE edin', c.tbl, c.conname;
+    end;
+  end loop;
+end;
+$$;
 
 -- ---------------------------------------------------------------- 8. indeksler
 create index if not exists listings_status_created_at_idx on public.listings (status, created_at desc);
