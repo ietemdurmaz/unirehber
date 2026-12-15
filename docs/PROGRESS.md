@@ -113,3 +113,4 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 - **Sıfır Sahte Veri:** `SAMPLE_LISTINGS` tamamen silindi. `/kesfet`, `/barinma`, `/is-ilanlari` ve `/ilan/[id]` yalnızca gerçek Supabase veritabanından onaylı ilanları çeker; ilan yoksa dürüst boş durum ekranı gösterilir.
 - **Tam Yetkili Yönetim Merkezi (`/admin`):** 6 sekme eklendi — Başvurular (onayla/reddet/sil), İlanlar (onayla/arşivle/satır içi düzenle/kalıcı sil), Kullanıcılar (arama + rol değiştirme), Yorum Moderasyonu (silme), Şikayetler (çözüldü/sil) ve Pilot Şehir Yönetimi (aktif/pasif + yeni şehir ekleme).
 - **Veritabanı Migration:** `supabase/migration_v3_admin.sql` eklendi.
+- **Güvenlik (v4):** `supabase/migration_v4_security.sql` eklendi (rol yükseltme, moderasyon atlatma, RLS özyinelemesi, şikayet/yorum/başvuru kısıtları); `schema.sql` sıfırdan kurulum için güncellendi, kontroller `supabase/tests/rls_checks.sql`.

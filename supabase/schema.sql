@@ -1,46 +1,16 @@
--- UniRehber Supabase PostgreSQL Şeması (Faz 2 & Faz 3)
+-- UniRehber Supabase PostgreSQL Şeması — sıfırdan kurulum
 -- Rol Hiyerarşisi: founder (Kurucu) > admin (Admin) > moderator (Yönetici) > publisher (Yayınlayıcı) > student (Öğrenci)
+--
+-- Bu dosya schema + migration_v2 + migration_v3_admin + migration_v4_security son durumudur.
+-- Yeni kurulumda sadece bu dosya (+ seed.sql) çalıştırılır. Mevcut veritabanı için
+-- migration_v4_security.sql çalıştırın; güvenlik düzeltmelerinin listesi o dosyanın başındadır.
+-- Not: listings.contact_phone bilinçli olarak herkese açıktır (ürün kararı: ilan iletişimi).
 
 create extension if not exists "pgcrypto";
 
--- 1. Kullanıcı Profilleri
-create table if not exists public.profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
-  full_name text not null default '',
-  email text not null default '',
-  role text not null default 'student'
-    check (role in ('founder', 'admin', 'moderator', 'publisher', 'student')),
-  city_slug text,
-  university text,
-  created_at timestamptz not null default now()
-);
+begin;
 
--- Yeni kayıt olan kullanıcı için otomatik profil oluşturma
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer set search_path = public
-as $$
-begin
-  insert into public.profiles (id, full_name, email, role, city_slug)
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data->>'full_name', ''),
-    coalesce(new.email, ''),
-    'student',
-    new.raw_user_meta_data->>'city_slug'
-  )
-  on conflict (id) do nothing;
-  return new;
-end;
-$$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute procedure public.handle_new_user();
-
--- 2. Pilot Şehirler
+-- 1. Pilot Şehirler
 create table if not exists public.cities (
   slug text primary key,
   name text not null,
@@ -49,6 +19,23 @@ create table if not exists public.cities (
   universities text[] not null default '{}',
   is_active boolean not null default true,
   created_at timestamptz not null default now()
+);
+
+-- 2. Kullanıcı Profilleri
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  email text not null default '',
+  role text not null default 'student'
+    check (role in ('founder', 'admin', 'moderator', 'publisher', 'student')),
+  city_slug text,
+  university text,
+  created_at timestamptz not null default now(),
+  username text unique,
+  bio text not null default '',
+  constraint profiles_full_name_length check (char_length(full_name) <= 100),
+  constraint profiles_bio_length check (char_length(bio) <= 500),
+  constraint profiles_university_length check (char_length(university) <= 200)
 );
 
 -- 3. İlanlar (Kiralık Ev/Oda, Yurt, Part-Time İş)
@@ -71,7 +58,16 @@ create table if not exists public.listings (
   contact_phone text not null,
   status text not null default 'pending'
     check (status in ('pending', 'approved', 'rejected', 'archived')),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint listings_title_length check (char_length(title) between 1 and 150),
+  constraint listings_summary_length check (char_length(summary) <= 500),
+  constraint listings_description_length check (char_length(description) <= 5000),
+  constraint listings_features_count check (cardinality(features) <= 20),
+  constraint listings_contact_length
+    check (char_length(contact_phone) <= 30 and char_length(contact_name) <= 100),
+  constraint listings_text_length
+    check (char_length(sub_category) <= 100 and char_length(district) <= 100
+           and char_length(university) <= 200 and char_length(distance_to_campus) <= 100)
 );
 
 -- 4. Favoriler
@@ -82,28 +78,53 @@ create table if not exists public.favorites (
   primary key (user_id, listing_id)
 );
 
--- 5. Yorumlar ve Puanlama
+-- 5. Yorumlar ve Puanlama (kullanıcı başına ilan başına tek yorum)
 create table if not exists public.reviews (
   id uuid primary key default gen_random_uuid(),
   listing_id uuid not null references public.listings(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   rating smallint not null check (rating between 1 and 5),
   comment text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint reviews_comment_length check (char_length(btrim(comment)) between 1 and 1000)
 );
+create unique index if not exists reviews_user_listing_key on public.reviews (user_id, listing_id);
 
--- Yardımcı yetki fonksiyonu
-create or replace function public.is_staff(uid uuid)
-returns boolean
-language sql
-stable
-security definer
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = uid and role in ('founder', 'admin', 'moderator')
-  );
-$$;
+-- 6. Yayınlayıcı Başvuruları (kullanıcı başına tek bekleyen başvuru)
+create table if not exists public.publisher_applications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  applicant_type text not null
+    check (applicant_type in ('ev-sahibi', 'yurt-isletmesi', 'isveren', 'kampus-temsilcisi')),
+  organization_name text not null,
+  city_slug text not null references public.cities(slug),
+  phone text not null,
+  note text not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  constraint publisher_applications_text_length
+    check (char_length(btrim(organization_name)) between 2 and 150
+           and char_length(btrim(phone)) between 7 and 30
+           and char_length(note) <= 2000)
+);
+create unique index if not exists publisher_applications_one_pending_per_user
+  on public.publisher_applications (user_id) where status = 'pending';
+create index if not exists publisher_applications_user_id_idx on public.publisher_applications (user_id);
+
+-- 7. İlan Şikayetleri (kullanıcı başına ilan başına tek açık şikayet)
+create table if not exists public.listing_reports (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  user_id uuid references public.profiles(id) on delete set null,
+  reason text not null,
+  status text not null default 'open' check (status in ('open', 'resolved')),
+  created_at timestamptz not null default now(),
+  constraint listing_reports_reason_length check (char_length(btrim(reason)) between 3 and 1000)
+);
+create unique index if not exists listing_reports_one_open_per_user
+  on public.listing_reports (user_id, listing_id) where status = 'open';
+create index if not exists listing_reports_listing_id_idx on public.listing_reports (listing_id);
 
 -- RLS Aktifleştirme
 alter table public.profiles enable row level security;
@@ -111,56 +132,336 @@ alter table public.cities enable row level security;
 alter table public.listings enable row level security;
 alter table public.favorites enable row level security;
 alter table public.reviews enable row level security;
+alter table public.publisher_applications enable row level security;
+alter table public.listing_reports enable row level security;
 
--- Politikalar: cities
 drop policy if exists "cities_public_read" on public.cities;
 create policy "cities_public_read" on public.cities
   for select using (true);
 
--- Politikalar: profiles
+-- ---------------------------------------------------------------- yardımcı fonksiyonlar
+create or replace function public.is_staff(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = uid and role in ('founder', 'admin', 'moderator')
+  );
+$$;
+
+create or replace function public.is_admin(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = uid and role in ('founder', 'admin')
+  );
+$$;
+
+create or replace function public.can_publish(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = uid and role in ('founder', 'admin', 'moderator', 'publisher')
+  );
+$$;
+
+revoke execute on function public.is_staff(uuid), public.is_admin(uuid), public.can_publish(uuid)
+  from public, anon;
+grant execute on function public.is_staff(uuid), public.is_admin(uuid), public.can_publish(uuid)
+  to authenticated, service_role;
+
+-- ---------------------------------------------------------------- kayıt trigger'ı
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  base_username text;
+  safe_city text;
+  safe_name text;
+begin
+  base_username := left(regexp_replace(
+    lower(coalesce(new.raw_user_meta_data->>'username', split_part(coalesce(new.email, ''), '@', 1))),
+    '[^a-z0-9_.]', '', 'g'
+  ), 30);
+  if length(base_username) < 3 then
+    base_username := 'uye_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+
+  select c.slug into safe_city from public.cities c where c.slug = new.raw_user_meta_data->>'city_slug';
+  safe_name := left(coalesce(new.raw_user_meta_data->>'full_name', ''), 100);
+
+  begin
+    insert into public.profiles (id, full_name, email, username, role, city_slug)
+    values (new.id, safe_name, coalesce(new.email, ''), base_username, 'student', safe_city)
+    on conflict (id) do nothing;
+  exception when unique_violation then
+    begin
+      insert into public.profiles (id, full_name, email, username, role, city_slug)
+      values (new.id, safe_name, coalesce(new.email, ''),
+              left(base_username, 21) || '_' || substr(replace(new.id::text, '-', ''), 1, 8),
+              'student', safe_city)
+      on conflict (id) do nothing;
+    exception when unique_violation then
+      -- son çare: kayıt düşmesin, kullanıcı profilden username seçer
+      insert into public.profiles (id, full_name, email, username, role, city_slug)
+      values (new.id, safe_name, coalesce(new.email, ''), null, 'student', safe_city)
+      on conflict (id) do nothing;
+    end;
+  end;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- ---------------------------------------------------------------- profiles koruması
+create or replace function public.profiles_guard_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  caller_role text;
+begin
+  if caller is null then
+    return new; -- service role / SQL editor
+  end if;
+
+  if new.id is distinct from old.id
+     or new.email is distinct from old.email
+     or new.created_at is distinct from old.created_at then
+    raise exception 'id, email ve created_at değiştirilemez' using errcode = '42501';
+  end if;
+
+  if new.username is distinct from old.username
+     and (new.username is null or new.username !~ '^[a-z0-9_.]{3,30}$') then
+    raise exception 'Geçersiz kullanıcı adı (3-30 karakter: a-z 0-9 _ .)' using errcode = '23514';
+  end if;
+
+  if caller = old.id then
+    if new.role is distinct from old.role then
+      raise exception 'Kendi rolünü değiştiremezsin' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  select p.role into caller_role from public.profiles p where p.id = caller;
+  if caller_role = 'founder' then
+    return new;
+  end if;
+  if caller_role = 'admin' and old.role not in ('founder', 'admin') and new.role <> 'founder' then
+    return new;
+  end if;
+  raise exception 'Bu profili güncelleme yetkin yok' using errcode = '42501';
+end;
+$$;
+
+drop trigger if exists profiles_guard_update on public.profiles;
+create trigger profiles_guard_update
+  before update on public.profiles
+  for each row execute procedure public.profiles_guard_update();
+
+-- ---------------------------------------------------------------- listings koruması
+create or replace function public.listings_guard_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+begin
+  if caller is null or public.is_staff(caller) then
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+     or new.owner_id is distinct from old.owner_id
+     or new.created_at is distinct from old.created_at then
+    raise exception 'İlan sahibi ve kimliği değiştirilemez' using errcode = '42501';
+  end if;
+
+  if new.status is distinct from old.status and new.status <> 'archived' then
+    raise exception 'İlan durumu sadece arşivlenebilir' using errcode = '42501';
+  end if;
+
+  if new.status <> 'archived'
+     and (to_jsonb(new) - 'status') is distinct from (to_jsonb(old) - 'status')
+     and not public.can_publish(caller) then
+    new.status := 'pending'; -- içerik değişti: tekrar moderasyona
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists listings_guard_update on public.listings;
+create trigger listings_guard_update
+  before update on public.listings
+  for each row execute procedure public.listings_guard_update();
+
+revoke execute on function public.handle_new_user(), public.profiles_guard_update(),
+  public.listings_guard_update() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------- indeksler
+create index if not exists listings_status_created_at_idx on public.listings (status, created_at desc);
+create index if not exists listings_approved_city_category_idx
+  on public.listings (city_slug, category) where status = 'approved';
+create index if not exists listings_owner_id_idx on public.listings (owner_id);
+create index if not exists reviews_listing_id_created_at_idx on public.reviews (listing_id, created_at desc);
+create index if not exists favorites_listing_id_idx on public.favorites (listing_id);
+
+-- ---------------------------------------------------------------- politikalar
+-- cities
+drop policy if exists "cities_staff_insert" on public.cities;
+create policy "cities_staff_insert" on public.cities
+  for insert to authenticated
+  with check ((select public.is_admin((select auth.uid()))));
+
+drop policy if exists "cities_staff_update" on public.cities;
+create policy "cities_staff_update" on public.cities
+  for update to authenticated
+  using ((select public.is_admin((select auth.uid()))))
+  with check ((select public.is_admin((select auth.uid()))));
+
+-- profiles
 drop policy if exists "profiles_read_own_or_staff" on public.profiles;
 create policy "profiles_read_own_or_staff" on public.profiles
-  for select using (auth.uid() = id or public.is_staff(auth.uid()));
+  for select to authenticated
+  using (id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
-  for update using (auth.uid() = id);
+  for update to authenticated
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
--- Politikalar: listings
+drop policy if exists "profiles_staff_update_role" on public.profiles;
+drop policy if exists "profiles_admin_update" on public.profiles;
+create policy "profiles_admin_update" on public.profiles
+  for update to authenticated
+  using ((select public.is_admin((select auth.uid()))))
+  with check ((select public.is_admin((select auth.uid()))));
+
+-- listings
 drop policy if exists "listings_read_approved_or_owner_or_staff" on public.listings;
-create policy "listings_read_approved_or_owner_or_staff" on public.listings
-  for select using (
-    status = 'approved'
-    or owner_id = auth.uid()
-    or public.is_staff(auth.uid())
-  );
+drop policy if exists "listings_public_read_approved" on public.listings;
+create policy "listings_public_read_approved" on public.listings
+  for select to anon, authenticated
+  using (status = 'approved');
+
+drop policy if exists "listings_read_own_or_staff" on public.listings;
+create policy "listings_read_own_or_staff" on public.listings
+  for select to authenticated
+  using (owner_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
 
 drop policy if exists "listings_insert_authenticated" on public.listings;
 create policy "listings_insert_authenticated" on public.listings
-  for insert with check (auth.uid() = owner_id);
+  for insert to authenticated
+  with check (
+    owner_id = (select auth.uid())
+    and (status = 'pending' or (status = 'approved' and (select public.can_publish((select auth.uid())))))
+  );
 
 drop policy if exists "listings_update_owner_or_staff" on public.listings;
 create policy "listings_update_owner_or_staff" on public.listings
-  for update using (owner_id = auth.uid() or public.is_staff(auth.uid()));
+  for update to authenticated
+  using (owner_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))))
+  with check (owner_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
 
 drop policy if exists "listings_delete_owner_or_staff" on public.listings;
 create policy "listings_delete_owner_or_staff" on public.listings
-  for delete using (owner_id = auth.uid() or public.is_staff(auth.uid()));
+  for delete to authenticated
+  using (owner_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
 
--- Politikalar: favorites
+-- favorites
 drop policy if exists "favorites_manage_own" on public.favorites;
 create policy "favorites_manage_own" on public.favorites
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
 
--- Politikalar: reviews
+-- reviews
 drop policy if exists "reviews_public_read" on public.reviews;
 create policy "reviews_public_read" on public.reviews
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
 drop policy if exists "reviews_insert_authenticated" on public.reviews;
 create policy "reviews_insert_authenticated" on public.reviews
-  for insert with check (auth.uid() = user_id);
+  for insert to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and exists (select 1 from public.listings l where l.id = listing_id and l.status = 'approved')
+  );
 
 drop policy if exists "reviews_delete_owner_or_staff" on public.reviews;
 create policy "reviews_delete_owner_or_staff" on public.reviews
-  for delete using (auth.uid() = user_id or public.is_staff(auth.uid()));
+  for delete to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
+
+-- publisher_applications
+drop policy if exists "applications_read_own_or_staff" on public.publisher_applications;
+create policy "applications_read_own_or_staff" on public.publisher_applications
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_staff((select auth.uid()))));
+
+drop policy if exists "applications_insert_own" on public.publisher_applications;
+create policy "applications_insert_own" on public.publisher_applications
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and status = 'pending');
+
+drop policy if exists "applications_update_staff" on public.publisher_applications;
+create policy "applications_update_staff" on public.publisher_applications
+  for update to authenticated
+  using ((select public.is_staff((select auth.uid()))))
+  with check ((select public.is_staff((select auth.uid()))));
+
+drop policy if exists "applications_staff_delete" on public.publisher_applications;
+create policy "applications_staff_delete" on public.publisher_applications
+  for delete to authenticated
+  using ((select public.is_staff((select auth.uid()))));
+
+-- listing_reports
+drop policy if exists "reports_insert_authenticated" on public.listing_reports;
+create policy "reports_insert_authenticated" on public.listing_reports
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and status = 'open');
+
+drop policy if exists "reports_read_staff" on public.listing_reports;
+create policy "reports_read_staff" on public.listing_reports
+  for select to authenticated
+  using ((select public.is_staff((select auth.uid()))));
+
+drop policy if exists "reports_update_staff" on public.listing_reports;
+create policy "reports_update_staff" on public.listing_reports
+  for update to authenticated
+  using ((select public.is_staff((select auth.uid()))))
+  with check ((select public.is_staff((select auth.uid()))));
+
+drop policy if exists "reports_staff_delete" on public.listing_reports;
+create policy "reports_staff_delete" on public.listing_reports
+  for delete to authenticated
+  using ((select public.is_staff((select auth.uid()))));
+
+commit;
