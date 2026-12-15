@@ -11,6 +11,7 @@ export default function ProfilPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [savedUsername, setSavedUsername] = useState("");
   const [citySlug, setCitySlug] = useState("");
   const [role, setRole] = useState<UserRole>("student");
   const [favCount, setFavCount] = useState(0);
@@ -46,6 +47,7 @@ export default function ProfilPage() {
         if (!active) return;
         setFullName(profile?.full_name || "");
         setUsername(profile?.username || `uye_${user.id.slice(0, 6)}`);
+        setSavedUsername(profile?.username || "");
         setCitySlug(profile?.city_slug || "erzincan");
         setRole((profile?.role as UserRole) || "student");
         setFavCount(count ?? 0);
@@ -66,7 +68,11 @@ export default function ProfilPage() {
 
     const name = cleanText(fullName, "Ad soyad", LIMITS.name, { required: false });
     if (!name.ok) return setMessage(name.error);
-    const handle = normalizeUsername(username);
+    // Legacy stored usernames may not fit the new rule; only validate when it changes.
+    const usernameChanged = username.trim() !== savedUsername;
+    const handle = usernameChanged
+      ? normalizeUsername(username)
+      : { ok: true as const, value: savedUsername };
     if (!handle.ok) return setMessage(handle.error);
 
     setSaving(true);
@@ -75,7 +81,11 @@ export default function ProfilPage() {
       // select() makes an RLS-filtered no-op visible instead of a silent "success".
       const { data, error } = await supabase
         .from("profiles")
-        .update({ full_name: name.value, username: handle.value })
+        .update(
+          usernameChanged
+            ? { full_name: name.value, username: handle.value }
+            : { full_name: name.value }
+        )
         .eq("id", userId)
         .select("id")
         .maybeSingle();
@@ -89,6 +99,7 @@ export default function ProfilPage() {
       } else {
         setFullName(name.value);
         setUsername(handle.value);
+        setSavedUsername(handle.value);
         setMessage("Profilin güncellendi!");
       }
     } catch {

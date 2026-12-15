@@ -23,6 +23,7 @@ function isUserRole(value: unknown): value is UserRole {
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let authHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookies: {
@@ -35,9 +36,8 @@ export async function proxy(request: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         );
-        Object.entries(headers ?? {}).forEach(([key, value]) =>
-          response.headers.set(key, value)
-        );
+        authHeaders = headers ?? {};
+        Object.entries(authHeaders).forEach(([key, value]) => response.headers.set(key, value));
       },
     },
   });
@@ -51,8 +51,7 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(new URL(path, request.url));
     // Keep refreshed/cleared auth cookies and their no-store headers on the redirect.
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    const cacheControl = response.headers.get("cache-control");
-    if (cacheControl) redirect.headers.set("cache-control", cacheControl);
+    Object.entries(authHeaders).forEach(([key, value]) => redirect.headers.set(key, value));
     return redirect;
   };
 

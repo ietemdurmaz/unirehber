@@ -299,6 +299,10 @@ export default function AdminPage() {
         .eq("role", "student")
         .select("id");
       if (error) throw error;
+      // 0 rows is fine for non-students, but for a known student it means RLS blocked it.
+      if (data.length === 0 && users.find((u) => u.id === app.user_id)?.role === "student") {
+        throw new Error("role update blocked");
+      }
       if (data.length > 0) {
         setUsers((prev) =>
           prev.map((u) => (u.id === app.user_id ? { ...u, role: "publisher" } : u))

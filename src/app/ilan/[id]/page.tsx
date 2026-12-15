@@ -29,11 +29,14 @@ function MessageCard({ title, text }: { title: string; text: string }) {
 
 async function IlanDetayContent({ params }: IlanDetayPageProps) {
   const { id } = await params;
+  // Session-aware client so RLS also lets owners/staff open their pending listings.
+  // Created outside try: cookies() must be allowed to postpone rendering under PPR.
+  const supabase = await createClient();
   let listing: Listing | null;
   try {
-    // Session-aware client so RLS also lets owners/staff open their pending listings.
-    listing = await fetchListingById(await createClient(), id);
-  } catch {
+    listing = await fetchListingById(supabase, id);
+  } catch (err) {
+    console.error("listing detail query failed", err instanceof Error ? err.message : err);
     return (
       <MessageCard
         title="İlan Yüklenemedi"
