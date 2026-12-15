@@ -26,6 +26,9 @@ export function Navbar() {
   const [fullName, setFullName] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -34,10 +37,13 @@ export function Navbar() {
       }
     }
     function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setDropdownOpen(false);
-        setMenuOpen(false);
-      }
+      if (e.key !== "Escape") return;
+      // Menu items unmount on close; hand focus back to the toggle instead of dropping it to <body>.
+      const focused = document.activeElement;
+      if (focused && dropdownRef.current?.contains(focused)) accountButtonRef.current?.focus();
+      if (focused && mobileMenuRef.current?.contains(focused)) menuButtonRef.current?.focus();
+      setDropdownOpen(false);
+      setMenuOpen(false);
     }
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEscape);
@@ -161,6 +167,7 @@ export function Navbar() {
           {username ? (
             <div className="relative" ref={dropdownRef}>
               <button
+                ref={accountButtonRef}
                 type="button"
                 onClick={() => setDropdownOpen((prev) => !prev)}
                 aria-expanded={dropdownOpen}
@@ -245,6 +252,7 @@ export function Navbar() {
         </div>
 
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-expanded={menuOpen}
@@ -260,6 +268,7 @@ export function Navbar() {
 
       {menuOpen && (
         <nav
+          ref={mobileMenuRef}
           id="mobil-menu"
           aria-label="Mobil menü"
           className="border-t border-line bg-surface px-4 pb-5 pt-3 lg:hidden"

@@ -53,7 +53,7 @@ export function Footer() {
                 <li key={city.slug}>
                   <Link
                     href={`/kesfet?sehir=${city.slug}`}
-                    className="flex min-h-9 items-center rounded-sm border border-ink-2 px-2.5 text-sm hover:border-placard hover:text-placard"
+                    className="flex min-h-11 items-center rounded-sm border border-ink-2 px-2.5 text-sm hover:border-placard hover:text-placard"
                   >
                     {city.name}
                   </Link>
@@ -70,7 +70,7 @@ export function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="flex min-h-10 items-center hover:text-placard hover:underline"
+                      className="flex min-h-11 items-center hover:text-placard hover:underline"
                     >
                       {link.label}
                     </Link>

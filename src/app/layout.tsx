@@ -12,7 +12,8 @@ const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin", "latin-ext"],
   axes: ["wdth"],
-  display: "swap",
+  // optional: the condensed display face has no width-matched fallback, so a late swap would reflow headings.
+  display: "optional",
 });
 
 const DEFAULT_TITLE = "UniRehber: öğrenciler için ev, yurt ve part-time iş";
@@ -22,15 +23,9 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   title: { default: DEFAULT_TITLE, template: `%s | ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
-  openGraph: {
-    type: "website",
-    locale: "tr_TR",
-    siteName: SITE_NAME,
-    title: DEFAULT_TITLE,
-    description: SITE_DESCRIPTION,
-    url: "/",
-  },
-  twitter: { card: "summary", title: DEFAULT_TITLE, description: SITE_DESCRIPTION },
+  // Only page-independent fields here; title and description fall through from each page.
+  openGraph: { type: "website", locale: "tr_TR", siteName: SITE_NAME },
+  twitter: { card: "summary" },
   robots: { index: true, follow: true },
   formatDetection: { telephone: false },
 };
