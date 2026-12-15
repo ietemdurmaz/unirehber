@@ -1,9 +1,10 @@
 -- UniRehber Supabase PostgreSQL Şeması — sıfırdan kurulum
 -- Rol Hiyerarşisi: founder (Kurucu) > admin (Admin) > moderator (Yönetici) > publisher (Yayınlayıcı) > student (Öğrenci)
 --
--- Bu dosya schema + migration_v2 + migration_v3_admin + migration_v4_security son durumudur.
+-- Bu dosya schema + migration_v2 + migration_v3_admin + migration_v4_security + migration_v5_application_rpc
+-- son durumudur.
 -- Yeni kurulumda sadece bu dosya (+ seed.sql) çalıştırılır. Mevcut veritabanı için
--- migration_v4_security.sql çalıştırın; güvenlik düzeltmelerinin listesi o dosyanın başındadır.
+-- migration_v4_security.sql ve migration_v5_application_rpc.sql çalıştırın; düzeltmelerin listesi o dosyaların başındadır.
 -- Not: listings.contact_phone bilinçli olarak herkese açıktır (ürün kararı: ilan iletişimi).
 
 create extension if not exists "pgcrypto";
@@ -249,6 +250,13 @@ begin
     return new; -- service role / SQL editor
   end if;
 
+  -- v5: decide_publisher_application içinden, sadece hedef satırda student -> publisher
+  if current_setting('unirehber.promote_applicant', true) = old.id::text
+     and old.role = 'student' and new.role = 'publisher'
+     and (to_jsonb(new) - 'role') = (to_jsonb(old) - 'role') then
+    return new;
+  end if;
+
   if new.id is distinct from old.id
      or new.email is distinct from old.email
      or new.created_at is distinct from old.created_at then
@@ -322,6 +330,52 @@ create trigger listings_guard_update
 
 revoke execute on function public.handle_new_user(), public.profiles_guard_update(),
   public.listings_guard_update() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------- başvuru kararı (atomik RPC)
+create or replace function public.decide_publisher_application(p_id uuid, p_approve boolean)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  app_user uuid;
+  user_role text;
+begin
+  if p_id is null or p_approve is null then
+    raise exception 'Geçersiz parametre' using errcode = '22004';
+  end if;
+  if not public.is_staff((select auth.uid())) then
+    raise exception 'Bu işlem için yetkin yok' using errcode = '42501';
+  end if;
+
+  select a.user_id into app_user
+  from public.publisher_applications a
+  where a.id = p_id and a.status = 'pending'
+  for update;
+  if not found then
+    raise exception 'Başvuru bulunamadı veya zaten sonuçlandırılmış' using errcode = 'P0002';
+  end if;
+
+  update public.publisher_applications
+  set status = case when p_approve then 'approved' else 'rejected' end
+  where id = p_id;
+
+  select p.role into user_role from public.profiles p where p.id = app_user for update;
+
+  if p_approve and user_role = 'student' then
+    perform set_config('unirehber.promote_applicant', app_user::text, true);
+    update public.profiles set role = 'publisher' where id = app_user;
+    perform set_config('unirehber.promote_applicant', '', true);
+    user_role := 'publisher';
+  end if;
+
+  return user_role; -- başvuru sahibinin güncel rolü
+end;
+$$;
+
+revoke execute on function public.decide_publisher_application(uuid, boolean) from public, anon;
+grant execute on function public.decide_publisher_application(uuid, boolean) to authenticated;
 
 -- ---------------------------------------------------------------- indeksler
 create index if not exists listings_status_created_at_idx on public.listings (status, created_at desc);

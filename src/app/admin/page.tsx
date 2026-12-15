@@ -282,51 +282,36 @@ export default function AdminPage() {
     status: "approved" | "rejected"
   ) => {
     if (busy) return;
-    const supabase = createClient();
-
-    if (status === "approved") {
-      // Promote first so an application is never marked approved while the role stays student.
-      // Only students are promoted; never downgrade an existing moderator/admin/founder.
-      setBusy(true);
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .update({ role: "publisher" })
-          .eq("id", app.user_id)
-          .eq("role", "student")
-          .select("id");
-        if (error) throw error;
-        if (data.length === 0) {
-          // 0 rows: either already publisher+ (fine) or RLS blocked the write.
-          const { data: profile, error: readError } = await supabase
-            .from("profiles")
-            .select("role")
-            .eq("id", app.user_id)
-            .maybeSingle();
-          if (readError || !profile || profile.role === "student") {
-            throw new Error("role update blocked");
-          }
-        } else {
-          setUsers((prev) =>
-            prev.map((u) => (u.id === app.user_id ? { ...u, role: "publisher" } : u))
-          );
-        }
-      } catch {
-        flash("Kullanıcı rolü güncellenemedi; başvuru onaylanmadı. Yetkini kontrol et.");
+    setBusy(true);
+    try {
+      // One transaction in the DB: application status + (student only) promotion to publisher.
+      const { data, error } = await createClient().rpc("decide_publisher_application", {
+        p_id: app.id,
+        p_approve: status === "approved",
+      });
+      if (error || typeof data !== "string" || !(data in ROLE_HIERARCHY)) {
+        flash(
+          error?.code === "P0002"
+            ? "Başvuru zaten sonuçlandırılmış veya bulunamadı. Sayfayı yenile."
+            : ACTION_FAILED
+        );
         return;
-      } finally {
-        setBusy(false);
       }
+      const role = data as UserRole;
+      setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status } : a)));
+      setUsers((prev) => prev.map((u) => (u.id === app.user_id ? { ...u, role } : u)));
+      flash(
+        status === "rejected"
+          ? "Başvuru reddedildi."
+          : role === "publisher"
+            ? "Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı."
+            : "Başvuru onaylandı; kullanıcının mevcut rolü korundu."
+      );
+    } catch {
+      flash("Bağlantı hatası: işlem tamamlanamadı.");
+    } finally {
+      setBusy(false);
     }
-
-    await mutate(
-      () =>
-        supabase.from("publisher_applications").update({ status }).eq("id", app.id).select("id"),
-      () => setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status } : a))),
-      status === "approved"
-        ? "Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı."
-        : "Başvuru reddedildi."
-    );
   };
 
   const handleDeleteApplication = (appId: string) =>
@@ -562,20 +547,25 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleApplicationDecision(app, "approved")}
-                    className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                  >
-                    Onayla (Yayınlayıcı Yap)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApplicationDecision(app, "rejected")}
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Reddet
-                  </button>
+                  {/* Decisions are final in the DB (pending only); a settled application can be deleted. */}
+                  {app.status === "pending" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleApplicationDecision(app, "approved")}
+                        className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                      >
+                        Onayla (Yayınlayıcı Yap)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplicationDecision(app, "rejected")}
+                        className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Reddet
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleDeleteApplication(app.id)}
@@ -758,11 +748,15 @@ export default function AdminPage() {
                           }
                           disabled={
                             user.role === "founder" ||
-                            !hasMinimumRole(currentRole, "admin")
+                            !hasMinimumRole(currentRole, "admin") ||
+                            (currentRole !== "founder" && user.role === "admin")
                           }
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                          {ROLE_ORDER.map((r) => (
+                          {/* Only a founder may grant founder (DB enforces it too). */}
+                          {ROLE_ORDER.filter(
+                            (r) => r !== "founder" || currentRole === "founder" || user.role === "founder"
+                          ).map((r) => (
                             <option key={r} value={r}>
                               {ROLE_HIERARCHY[r].label}
                             </option>
