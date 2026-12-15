@@ -65,6 +65,10 @@ update public.profiles set role = 'admin'     where id in ('00000000-0000-0000-0
 update public.profiles set role = 'moderator' where id = '00000000-0000-0000-0000-00000000000c';
 update public.profiles set role = 'publisher' where id = '00000000-0000-0000-0000-00000000000d';
 
+insert into public.publisher_applications (id, user_id, applicant_type, organization_name, city_slug, phone, note) values
+  ('20000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000c', 'isveren', 'Mod Org', 'rlstest', '05550000001', ''),
+  ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'isveren', 'Org 2', 'rlstest', '05550000002', '');
+
 select pg_temp.expect_true(
   (select city_slug = 'rlstest' and username = 'rls_student' from public.profiles where id = '00000000-0000-0000-0000-000000000001'),
   'kayıt: geçerli city_slug ve username yazıldı');
@@ -125,9 +129,15 @@ select pg_temp.expect_fail(
      values ('00000000-0000-0000-0000-000000000001', 'ev-sahibi', 'Org', 'rlstest', '05550000000', 'not', 'approved')$q$,
   'başvuru onaylı olarak eklenemez');
 select pg_temp.expect_rows(
-  $q$insert into public.publisher_applications (user_id, applicant_type, organization_name, city_slug, phone, note, status)
-     values ('00000000-0000-0000-0000-000000000001', 'ev-sahibi', 'Org', 'rlstest', '05550000000', 'not', 'pending')$q$,
+  $q$insert into public.publisher_applications (id, user_id, applicant_type, organization_name, city_slug, phone, note, status)
+     values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'ev-sahibi', 'Org', 'rlstest', '05550000000', 'not', 'pending')$q$,
   1, 'öğrenci başvuru yapabilir');
+select pg_temp.expect_fail(
+  $q$select public.decide_publisher_application('20000000-0000-0000-0000-000000000001', true)$q$,
+  'öğrenci kendi başvurusunu onaylayamaz (RPC)');
+select pg_temp.expect_true(
+  (select role = 'student' from public.profiles where id = '00000000-0000-0000-0000-000000000001'),
+  'başarısız RPC rolü değiştirmez');
 select pg_temp.expect_fail(
   $q$insert into public.publisher_applications (user_id, applicant_type, organization_name, city_slug, phone, note)
      values ('00000000-0000-0000-0000-000000000001', 'ev-sahibi', 'Org', 'rlstest', '05550000000', 'ikinci')$q$,
@@ -147,6 +157,23 @@ select pg_temp.expect_rows(
 select pg_temp.expect_rows(
   $q$update public.profiles set role = 'publisher' where id = '00000000-0000-0000-0000-000000000001'$q$,
   0, 'moderatör rol değiştiremez (0 satır)');
+select pg_temp.expect_true(
+  public.decide_publisher_application('20000000-0000-0000-0000-000000000002', true) = 'publisher',
+  'moderatör başvuruyu onaylar (RPC)');
+select pg_temp.expect_true(
+  (select a.status = 'approved' and p.role = 'publisher'
+   from public.publisher_applications a join public.profiles p on p.id = a.user_id
+   where a.id = '20000000-0000-0000-0000-000000000002'),
+  'onay: başvuru approved ve kullanıcı publisher (atomik)');
+select pg_temp.expect_fail(
+  $q$select public.decide_publisher_application('20000000-0000-0000-0000-000000000002', false)$q$,
+  'sonuçlanmış başvuru tekrar karara bağlanamaz');
+select pg_temp.expect_fail(
+  $q$select public.decide_publisher_application('20000000-0000-0000-0000-0000000000ff', true)$q$,
+  'olmayan başvuru reddedilir');
+select pg_temp.expect_rows(
+  $q$update public.profiles set role = 'student' where id = '00000000-0000-0000-0000-000000000002'$q$,
+  0, 'RPC sonrası moderatör yine rol değiştiremez (0 satır)');
 
 -- ---------------------------------------------------------------- öğrenci: onaylı ilanı düzenler -> pending
 reset role;
@@ -201,7 +228,18 @@ set local role authenticated;
 
 select pg_temp.expect_rows(
   $q$update public.profiles set role = 'publisher' where id = '00000000-0000-0000-0000-000000000001'$q$,
-  1, 'admin öğrenciyi publisher yapabilir (başvuru onayı)');
+  1, 'admin öğrenciyi publisher yapabilir');
+select pg_temp.expect_true(
+  public.decide_publisher_application('20000000-0000-0000-0000-00000000000c', true) = 'moderator',
+  'RPC onayı moderatörün rolüne dokunmaz (staff düşürülmez/yükseltilmez)');
+select pg_temp.expect_true(
+  public.decide_publisher_application('20000000-0000-0000-0000-000000000001', false) = 'publisher',
+  'RPC reddi mevcut rolü düşürmez');
+select pg_temp.expect_true(
+  (select count(*) = 2 from public.publisher_applications
+   where id in ('20000000-0000-0000-0000-00000000000c', '20000000-0000-0000-0000-000000000001')
+     and status = case when id = '20000000-0000-0000-0000-00000000000c'::uuid then 'approved' else 'rejected' end),
+  'RPC başvuru durumlarını yazdı');
 select pg_temp.expect_fail(
   $q$update public.profiles set role = 'founder' where id = '00000000-0000-0000-0000-000000000002'$q$,
   'admin founder yetkisi veremez');
@@ -240,6 +278,9 @@ select pg_temp.expect_true(
   'anon sadece onaylı ilanları görür');
 select pg_temp.expect_true((select count(*) = 0 from public.profiles), 'anon profil göremez');
 select pg_temp.expect_fail($q$select public.is_staff('00000000-0000-0000-0000-00000000000f')$q$, 'anon is_staff çağıramaz');
+select pg_temp.expect_fail(
+  $q$select public.decide_publisher_application('20000000-0000-0000-0000-000000000001', true)$q$,
+  'anon başvuru RPC çağıramaz');
 
 reset role;
 rollback;
