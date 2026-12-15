@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         );
-        authHeaders = headers ?? {};
+        // Cache headers arrive only on the first setAll call; keep them across later calls.
+        authHeaders = { ...authHeaders, ...headers };
         Object.entries(authHeaders).forEach(([key, value]) => response.headers.set(key, value));
       },
     },

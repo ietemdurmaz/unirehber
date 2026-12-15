@@ -281,37 +281,52 @@ export default function AdminPage() {
     app: ApplicationRow,
     status: "approved" | "rejected"
   ) => {
+    if (busy) return;
     const supabase = createClient();
-    const decided = await mutate(
+
+    if (status === "approved") {
+      // Promote first so an application is never marked approved while the role stays student.
+      // Only students are promoted; never downgrade an existing moderator/admin/founder.
+      setBusy(true);
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .update({ role: "publisher" })
+          .eq("id", app.user_id)
+          .eq("role", "student")
+          .select("id");
+        if (error) throw error;
+        if (data.length === 0) {
+          // 0 rows: either already publisher+ (fine) or RLS blocked the write.
+          const { data: profile, error: readError } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", app.user_id)
+            .maybeSingle();
+          if (readError || !profile || profile.role === "student") {
+            throw new Error("role update blocked");
+          }
+        } else {
+          setUsers((prev) =>
+            prev.map((u) => (u.id === app.user_id ? { ...u, role: "publisher" } : u))
+          );
+        }
+      } catch {
+        flash("Kullanıcı rolü güncellenemedi; başvuru onaylanmadı. Yetkini kontrol et.");
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    await mutate(
       () =>
         supabase.from("publisher_applications").update({ status }).eq("id", app.id).select("id"),
       () => setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status } : a))),
-      status === "approved" ? "Başvuru onaylandı." : "Başvuru reddedildi."
+      status === "approved"
+        ? "Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı."
+        : "Başvuru reddedildi."
     );
-    if (!decided || status !== "approved") return;
-
-    // Only students are promoted; never downgrade an existing moderator/admin/founder.
-    try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .update({ role: "publisher" })
-        .eq("id", app.user_id)
-        .eq("role", "student")
-        .select("id");
-      if (error) throw error;
-      // 0 rows is fine for non-students, but for a known student it means RLS blocked it.
-      if (data.length === 0 && users.find((u) => u.id === app.user_id)?.role === "student") {
-        throw new Error("role update blocked");
-      }
-      if (data.length > 0) {
-        setUsers((prev) =>
-          prev.map((u) => (u.id === app.user_id ? { ...u, role: "publisher" } : u))
-        );
-        flash("Başvuru onaylandı ve kullanıcı Yayınlayıcı yapıldı.");
-      }
-    } catch {
-      flash("Başvuru onaylandı ancak kullanıcı rolü güncellenemedi. Rolü elle güncelle.");
-    }
   };
 
   const handleDeleteApplication = (appId: string) =>
