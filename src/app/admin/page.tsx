@@ -547,20 +547,25 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleApplicationDecision(app, "approved")}
-                    className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                  >
-                    Onayla (Yayınlayıcı Yap)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApplicationDecision(app, "rejected")}
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Reddet
-                  </button>
+                  {/* Decisions are final in the DB (pending only); a settled application can be deleted. */}
+                  {app.status === "pending" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleApplicationDecision(app, "approved")}
+                        className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                      >
+                        Onayla (Yayınlayıcı Yap)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplicationDecision(app, "rejected")}
+                        className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Reddet
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleDeleteApplication(app.id)}
