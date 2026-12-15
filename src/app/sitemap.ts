@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { cacheLife } from "next/cache";
 import { LEGAL_DOCS } from "@/data/legalDocs";
 import { SITE_URL } from "@/data/site";
+import { fetchSitemapListings } from "@/lib/listings";
 
-// shortcut: static routes only; add approved /ilan/[id] pages once listings are fetchable at build time.
 const ROUTES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/kesfet", priority: 0.9 },
@@ -15,7 +16,18 @@ const ROUTES: { path: string; priority: number }[] = [
   { path: "/iletisim", priority: 0.5 },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Throws on failure so an outage is never cached as "no listings".
+async function getListingEntries(): Promise<MetadataRoute.Sitemap> {
+  "use cache";
+  cacheLife("hours");
+  return (await fetchSitemapListings(500)).map(({ id, createdAt }) => ({
+    url: new URL(`/ilan/${id}`, SITE_URL).href,
+    lastModified: new Date(createdAt),
+    priority: 0.7,
+  }));
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ROUTES.map(({ path, priority }) => ({
     url: new URL(path, SITE_URL).href,
     priority,
@@ -24,5 +36,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: new URL(`/yasal/${slug}`, SITE_URL).href,
     priority: 0.3,
   }));
-  return [...pages, ...legal];
+
+  // Listings are best-effort: a DB outage must not break the static routes.
+  let listings: MetadataRoute.Sitemap = [];
+  try {
+    listings = await getListingEntries();
+  } catch (err) {
+    console.error("sitemap listings query failed", err instanceof Error ? err.message : err);
+  }
+  return [...pages, ...legal, ...listings];
 }

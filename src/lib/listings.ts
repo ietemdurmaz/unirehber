@@ -1,6 +1,7 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/env";
 import { isUuid } from "@/lib/validation";
 import { Listing, ListingCategory, PilotCitySlug } from "@/types/listing";
 
@@ -84,4 +85,43 @@ export async function fetchListingById(
 
   if (error) throw new Error(error.message);
   return data ? mapDbRowToListing(data as DbListingRow) : null;
+}
+
+/** Cookie-free anon client for prerender/metadata/sitemap; RLS limits it to public rows. */
+export function createAnonClient(): SupabaseClient {
+  return createSupabaseClient(getSupabaseUrl(), getSupabaseAnonKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/** Approved listing as an anonymous visitor sees it. Null when missing/not approved; throws on query failure. */
+export async function fetchPublicListingById(id: string): Promise<Listing | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await createAnonClient()
+    .from("listings")
+    .select(CARD_COLUMNS)
+    .eq("id", id)
+    .eq("status", "approved")
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? mapDbRowToListing(data as DbListingRow) : null;
+}
+
+/** Newest approved listings for the sitemap (anon, bounded). Throws on query failure. */
+export async function fetchSitemapListings(
+  limit = 500
+): Promise<{ id: string; createdAt: string }[]> {
+  const { data, error } = await createAnonClient()
+    .from("listings")
+    .select("id, created_at")
+    .eq("status", "approved")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: { id: string; created_at: string }) => ({
+    id: r.id,
+    createdAt: r.created_at,
+  }));
 }
