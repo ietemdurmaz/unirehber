@@ -65,3 +65,14 @@ Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih 
 ### Tamamlanan İşler
 - `/ilan-ekle` sayfası gerçek Supabase Auth kontrolü ve `listings` tablosuna doğrudan kayıt atacak şekilde güncellendi (`publisher` ve üstü roller otomatik `approved`, `student` ilanları `pending` olarak kaydedilir).
 - Supabase REST bağlantısı test edildi; projenin şu an uyku modunda (`hibernation-pool` / HTTP 526) olduğu tespit edildi. Proje Supabase Dashboard üzerinden uyandırılıp `supabase/schema.sql` ve `supabase/seed.sql` çalıştırıldığında canlı veritabanı hemen aktif olur.
+
+---
+
+## 2026-12-15 — Faz 3 (Canlı Veritabanı, Favoriler, Yorumlar ve Canlı Admin Onayı)
+
+### Tamamlanan İşler (Faz 3)
+- Yeni Supabase projesi bağlandı ve 6 pilot şehir (`cities` tablosu) canlı olarak doğrulandı (`HTTP 200`).
+- `src/lib/listings.ts` ve `ListingExplorer` canlı Supabase `listings` tablosundan onaylı ilanları çekecek şekilde bağlandı.
+- `ListingInteractions` bileşeni ile ilan detay sayfalarına gerçek **Favorilere Ekle/Çıkar** ve **1–5 Yıldızlı Öğrenci Yorumları** eklendi.
+- `/admin` paneli canlı Supabase `listings` tablosundaki ilanları listeleyip onaylama/reddetme yapacak şekilde bağlandı.
+- `npm run build` doğrulandı ve `main` dalına push edildi (Vercel otomatik canlı yayını tetikledi).

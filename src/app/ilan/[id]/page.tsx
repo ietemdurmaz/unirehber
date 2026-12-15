@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ListingInteractions } from "@/components/ListingInteractions";
 import { formatPrice, getListingById, SAMPLE_LISTINGS } from "@/data/pilotData";
 
 export function generateStaticParams() {
@@ -81,31 +82,15 @@ export default async function IlanDetayPage({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col justify-between gap-4 rounded-xl border border-indigo-100 bg-indigo-50/60 p-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
-              İletişim
-            </p>
-            <p className="mt-1 text-base font-bold text-slate-900">{listing.contactName}</p>
-            <p className="text-sm text-slate-600">{listing.contactPhone}</p>
-          </div>
-          <div className="flex gap-2">
-            <Link
-              href="/giris"
-              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-            >
-              Favorilere Kaydet
-            </Link>
-          </div>
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            İletişim
+          </p>
+          <p className="mt-1 text-base font-bold text-slate-900">{listing.contactName}</p>
+          <p className="text-sm text-slate-600">{listing.contactPhone}</p>
         </div>
 
-        <div className="mt-8 border-t border-slate-200 pt-6">
-          <h2 className="text-base font-bold text-slate-900">Öğrenci Yorumları</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Yorum ve puanlama özelliği Faz 3–4 aşamasında Supabase kullanıcı oturumu ile aktif
-            olacaktır.
-          </p>
-        </div>
+        <ListingInteractions listingId={listing.id} />
       </div>
     </div>
   );

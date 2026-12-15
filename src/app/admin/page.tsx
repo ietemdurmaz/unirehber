@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PILOT_CITIES, SAMPLE_LISTINGS, formatPrice } from "@/data/pilotData";
+import { PILOT_CITIES, formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
@@ -14,6 +14,17 @@ interface ProfileRow {
   role: UserRole;
 }
 
+interface AdminListingRow {
+  id: string;
+  title: string;
+  sub_category: string;
+  city_slug: string;
+  university: string;
+  price: number;
+  price_unit: "ay" | "saat" | "gun";
+  status: "pending" | "approved" | "rejected" | "archived";
+}
+
 const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "student"];
 
 export default function AdminPage() {
@@ -22,16 +33,7 @@ export default function AdminPage() {
   >("loading");
   const [currentRole, setCurrentRole] = useState<UserRole>("student");
   const [users, setUsers] = useState<ProfileRow[]>([]);
-  const [listingStatuses, setListingStatuses] = useState<
-    Record<string, "pending" | "approved" | "rejected">
-  >(() =>
-    Object.fromEntries(
-      SAMPLE_LISTINGS.slice(0, 6).map((item, idx) => [
-        item.id,
-        idx < 2 ? "pending" : "approved",
-      ])
-    )
-  );
+  const [listings, setListings] = useState<AdminListingRow[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -66,15 +68,23 @@ export default function AdminPage() {
         setCurrentRole(role);
         setAuthState("authorized");
 
-        const { data: allProfiles } = await supabase
-          .from("profiles")
-          .select("id, full_name, email, city_slug, role")
-          .order("created_at", { ascending: false })
-          .limit(50);
+        const [{ data: allProfiles }, { data: allListings }] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("id, full_name, email, city_slug, role")
+            .order("created_at", { ascending: false })
+            .limit(50),
+          supabase
+            .from("listings")
+            .select(
+              "id, title, sub_category, city_slug, university, price, price_unit, status"
+            )
+            .order("created_at", { ascending: false })
+            .limit(50),
+        ]);
 
-        if (active && allProfiles) {
-          setUsers(allProfiles as ProfileRow[]);
-        }
+        if (active && allProfiles) setUsers(allProfiles as ProfileRow[]);
+        if (active && allListings) setListings(allListings as AdminListingRow[]);
       } catch {
         if (active) setAuthState("unauthenticated");
       }
@@ -100,6 +110,23 @@ export default function AdminPage() {
     }
   };
 
+  const handleListingStatus = async (
+    listingId: string,
+    status: "approved" | "rejected"
+  ) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("listings")
+      .update({ status })
+      .eq("id", listingId);
+
+    if (!error) {
+      setListings((prev) =>
+        prev.map((item) => (item.id === listingId ? { ...item, status } : item))
+      );
+    }
+  };
+
   if (authState === "loading") {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md items-center justify-center px-4">
@@ -115,9 +142,7 @@ export default function AdminPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-lg font-bold text-rose-600">
             403
           </div>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">
-            Yetkisiz Erişim
-          </h1>
+          <h1 className="mt-4 text-xl font-bold text-slate-900">Yetkisiz Erişim</h1>
           <p className="mt-2 text-sm text-slate-500">
             {authState === "unauthenticated"
               ? "Yönetim paneline erişmek için yetkili bir hesapla oturum açmalısın."
@@ -144,9 +169,7 @@ export default function AdminPage() {
     );
   }
 
-  const pendingCount = Object.values(listingStatuses).filter(
-    (s) => s === "pending"
-  ).length;
+  const pendingCount = listings.filter((l) => l.status === "pending").length;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -159,7 +182,7 @@ export default function AdminPage() {
             Yönetim Paneli
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Rol yetkilendirme ve ilan onay kuyruğu.
+            Canlı Supabase rol yetkilendirme ve ilan onay kuyruğu.
           </p>
         </div>
 
@@ -205,9 +228,11 @@ export default function AdminPage() {
         </div>
       </section>
 
-      {/* Kullanıcılar */}
+      {/* Kayıtlı Kullanıcılar */}
       <section className="mt-10">
-        <h2 className="text-base font-semibold text-slate-900">Kayıtlı Kullanıcılar</h2>
+        <h2 className="text-base font-semibold text-slate-900">
+          Kayıtlı Kullanıcılar ({users.length})
+        </h2>
         <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
@@ -266,13 +291,19 @@ export default function AdminPage() {
         </div>
       </section>
 
-      {/* İlan Onay Kuyruğu */}
+      {/* Canlı İlan Onay Kuyruğu */}
       <section className="mt-10">
-        <h2 className="text-base font-semibold text-slate-900">İlan Onay Kuyruğu</h2>
-        <div className="mt-3 space-y-3">
-          {SAMPLE_LISTINGS.slice(0, 6).map((item) => {
-            const status = listingStatuses[item.id] ?? "pending";
-            return (
+        <h2 className="text-base font-semibold text-slate-900">
+          Canlı İlan Onay Kuyruğu ({listings.length})
+        </h2>
+        {listings.length === 0 ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            Henüz veritabanına eklenmiş ilan yok. Kullanıcılar `/ilan-ekle` üzerinden ilan
+            ekledikçe burada görünecek.
+          </div>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {listings.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
@@ -280,54 +311,50 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-slate-500">
-                      {item.cityName} · {item.subCategory}
+                      {item.city_slug} · {item.sub_category}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        status === "approved"
+                        item.status === "approved"
                           ? "bg-emerald-50 text-emerald-700"
-                          : status === "rejected"
+                          : item.status === "rejected"
                           ? "bg-rose-50 text-rose-700"
                           : "bg-amber-50 text-amber-700"
                       }`}
                     >
-                      {status === "approved"
+                      {item.status === "approved"
                         ? "Yayında"
-                        : status === "rejected"
+                        : item.status === "rejected"
                         ? "Reddedildi"
                         : "Onay Bekliyor"}
                     </span>
                   </div>
                   <h3 className="mt-1 font-semibold text-slate-900">{item.title}</h3>
                   <p className="text-xs text-slate-500">
-                    {item.university} · {formatPrice(item.price, item.priceUnit)}
+                    {item.university} · {formatPrice(item.price, item.price_unit)}
                   </p>
                 </div>
 
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setListingStatuses((prev) => ({ ...prev, [item.id]: "approved" }))
-                    }
+                    onClick={() => handleListingStatus(item.id, "approved")}
                     className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
                   >
                     Onayla
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setListingStatuses((prev) => ({ ...prev, [item.id]: "rejected" }))
-                    }
+                    onClick={() => handleListingStatus(item.id, "rejected")}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     Reddet
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
