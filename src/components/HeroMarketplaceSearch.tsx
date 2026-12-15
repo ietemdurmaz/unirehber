@@ -4,114 +4,81 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PILOT_CITIES } from "@/data/pilotData";
 
+type Need = "ev-oda" | "yurt" | "is";
+
+const NEEDS: { value: Need; label: string }[] = [
+  { value: "ev-oda", label: "Ev ya da oda" },
+  { value: "yurt", label: "Yurt" },
+  { value: "is", label: "Part-time iş" },
+];
+
 export function HeroMarketplaceSearch() {
   const router = useRouter();
-  const [tab, setTab] = useState<"konaklama" | "is">("konaklama");
+  const [need, setNeed] = useState<Need>("ev-oda");
   const [city, setCity] = useState("all");
-  const [subType, setSubType] = useState("all");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (city !== "all") params.set("sehir", city);
+    if (PILOT_CITIES.some((c) => c.slug === city)) params.set("sehir", city);
 
-    if (tab === "is") {
-      const qs = params.toString();
-      router.push(qs ? `/is-ilanlari?${qs}` : "/is-ilanlari");
-      return;
-    }
-
-    if (subType !== "all") params.set("tur", subType);
+    if (need !== "is") params.set("tur", need);
     const qs = params.toString();
-    router.push(qs ? `/barinma?${qs}` : "/barinma");
+    const path = need === "is" ? "/is-ilanlari" : "/barinma";
+    router.push(qs ? `${path}?${qs}` : path);
   };
 
   return (
-    <div className="mt-8 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xl shadow-slate-900/5 sm:p-5">
-      <div className="flex gap-6 border-b border-slate-100 pb-3">
-        <button
-          type="button"
-          onClick={() => setTab("konaklama")}
-          className={`relative pb-1 text-sm font-bold transition ${
-            tab === "konaklama"
-              ? "text-blue-600 after:absolute after:-bottom-[13px] after:inset-x-0 after:h-0.5 after:bg-blue-600"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Konaklama (Ev &amp; Yurt)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("is")}
-          className={`relative pb-1 text-sm font-bold transition ${
-            tab === "is"
-              ? "text-blue-600 after:absolute after:-bottom-[13px] after:inset-x-0 after:h-0.5 after:bg-blue-600"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Yarı Zamanlı İş
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-4 grid gap-3 sm:grid-cols-12">
-        <div className={tab === "konaklama" ? "sm:col-span-5" : "sm:col-span-8"}>
-          <label className="mb-1 block text-xs font-semibold text-slate-500">
-            Şehir veya Üniversite
-          </label>
-          <select
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            <option value="all">Tüm Pilot Şehirler (6)</option>
-            {PILOT_CITIES.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name} ({c.plateCode})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {tab === "konaklama" && (
-          <div className="sm:col-span-4">
-            <label className="mb-1 block text-xs font-semibold text-slate-500">
-              Tercih
+    <form
+      onSubmit={handleSubmit}
+      className="grid gap-4 rounded-md border-2 border-ink bg-surface p-4 sm:p-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-end"
+    >
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-sm font-semibold text-ink">Ne arıyorsun?</legend>
+        <div className="grid grid-cols-3 gap-1.5">
+          {NEEDS.map((n) => (
+            <label key={n.value} className="relative">
+              <input
+                type="radio"
+                name="ihtiyac"
+                value={n.value}
+                checked={need === n.value}
+                onChange={() => setNeed(n.value)}
+                className="peer sr-only"
+              />
+              <span className="flex min-h-12 cursor-pointer items-center justify-center rounded-sm border border-ink-3 px-2 text-center text-[15px] font-medium leading-tight text-ink transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-placard peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+                {n.label}
+              </span>
             </label>
-            <select
-              value={subType}
-              onChange={(e) => setSubType(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-            >
-              <option value="all">Öğrenci Evi / Yurt</option>
-              <option value="ev-oda">Kiralık Ev / Oda</option>
-              <option value="yurt">KYK &amp; Özel Yurt</option>
-            </select>
-          </div>
-        )}
-
-        <div className={`flex items-end ${tab === "konaklama" ? "sm:col-span-3" : "sm:col-span-4"}`}>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700"
-          >
-            İlanları Ara
-          </button>
+          ))}
         </div>
-      </form>
+      </fieldset>
 
-      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="font-medium text-slate-400">Hızlı erişim:</span>
-        {PILOT_CITIES.map((c) => (
-          <button
-            key={c.slug}
-            type="button"
-            onClick={() => router.push(`/kesfet?sehir=${c.slug}`)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-          >
-            {c.name}
-          </button>
-        ))}
+      <div className="min-w-0">
+        <label htmlFor="hero-sehir" className="mb-2 block text-sm font-semibold text-ink">
+          Şehir
+        </label>
+        <select
+          id="hero-sehir"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className="h-12 w-full rounded-sm border border-ink-3 bg-surface px-3 text-[15px] font-medium text-ink hover:border-ink"
+        >
+          <option value="all">6 pilot şehrin hepsi</option>
+          {PILOT_CITIES.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
+        </select>
       </div>
-    </div>
+
+      <button
+        type="submit"
+        className="h-12 rounded-sm bg-ink px-6 text-[15px] font-semibold text-placard transition-colors hover:bg-ink-2"
+      >
+        İlanları göster
+      </button>
+    </form>
   );
 }

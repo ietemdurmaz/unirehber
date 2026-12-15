@@ -1,44 +1,50 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { PageIntro } from "@/app/_ui/PageIntro";
 import { PILOT_CITIES } from "@/data/pilotData";
+
+export const metadata: Metadata = {
+  title: "Hakkımızda",
+  description:
+    "UniRehber, başka şehirde okuyacak öğrencilerin ev, yurt ve part-time iş aramasını tek yerde toplar.",
+};
 
 export default function HakkimizdaPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xs sm:p-10">
-        <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-          Hakkımızda
-        </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-          Üniversiteye yeni geçen her öğrencinin güvenli başlangıç noktası.
-        </h1>
-        <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-          UniRehber, üniversiteyi kazanıp farklı bir şehre taşınan öğrencilerin en çok
-          zorlandığı üç temel ihtiyacı — <strong>barınma (ev/oda &amp; yurt)</strong>,{" "}
-          <strong>part-time iş</strong> ve <strong>şehir rehberini</strong> — tek bir
-          güvenilir platformda toplamak amacıyla kuruldu.
-        </p>
-        <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-          Klasik ilan sitelerindeki karmaşa ve sahte ilan riskini azaltmak için{" "}
-          <strong>Yayınlayıcı Başvurusu</strong> ve 5 seviyeli moderasyon hiyerarşisiyle
-          çalışıyoruz. Öğrenciler hiçbir ücret ödemeden tüm ilanları inceleyebilir, yorumları
-          okuyabilir ve güvenle iletişime geçebilir.
-        </p>
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+      <PageIntro title="Yeni şehre taşınan öğrenci için" />
 
-        <div className="mt-8 rounded-2xl bg-slate-50 p-6">
-          <h2 className="text-sm font-bold text-slate-900">6 Pilot Şehrimiz</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {PILOT_CITIES.map((city) => (
-              <Link
-                key={city.slug}
-                href={`/kesfet?sehir=${city.slug}`}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-400"
-              >
-                {city.name} ({city.plateCode})
-              </Link>
-            ))}
-          </div>
-        </div>
+      <div className="max-w-[65ch] space-y-4 text-lg leading-relaxed text-ink-2">
+        <p>
+          Üniversiteyi kazanıp başka bir şehre taşınan öğrencinin ilk üç sorusu genelde aynı:
+          nerede kalacağım, nasıl para kazanacağım, şehir nasıl bir yer? UniRehber{" "}
+          <strong className="font-semibold text-ink">barınma</strong>,{" "}
+          <strong className="font-semibold text-ink">part-time iş</strong> ve{" "}
+          <strong className="font-semibold text-ink">şehir rehberini</strong> tek yerde toplar.
+        </p>
+        <p>
+          Klasik ilan sitelerindeki sahte ilan riskini azaltmak için yayınlayıcı başvurusu ve 5
+          seviyeli bir moderasyon düzeniyle çalışıyoruz. Öğrenciler ilanları ücretsiz inceler,
+          yorumları okur ve ilan sahibiyle iletişime geçer.
+        </p>
       </div>
+
+      <section className="mt-12 border-t-2 border-ink pt-6">
+        <h2 className="text-lg font-semibold text-ink">Pilot şehirler</h2>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {PILOT_CITIES.map((city) => (
+            <li key={city.slug}>
+              <Link
+                href={`/kesfet?sehir=${city.slug}`}
+                className="flex min-h-11 items-center gap-2 rounded-sm border border-line-strong bg-surface px-3 font-medium text-ink transition-colors hover:border-ink"
+              >
+                <span className="font-display text-xl tabular-nums">{city.plateCode}</span>
+                {city.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

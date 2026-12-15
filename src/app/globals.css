@@ -1,23 +1,149 @@
 @import "tailwindcss";
 
+/*
+ * Palette: route-placard yellow, ink black, and a warm grey ground.
+ * Red is reserved for warnings and errors.
+ */
 :root {
-  --background: #f8fafc;
+  --paper: #f4f3ef;
   --surface: #ffffff;
-  --foreground: #0f172a;
-  --muted: #475569;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
+  --ink: #17140f;
+  --ink-2: #4a443a;
+  --ink-3: #6b6457;
+  --line: #dcd8ce;
+  --line-strong: #b9b3a6;
+  --placard: #f4c20d;
+  --placard-soft: #fbedb0;
+  --signal: #b42318;
+  --signal-soft: #fdecea;
+  --ok: #1f6b3a;
+  --on-ink: #ece8df;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-placard: var(--placard);
+  --color-placard-soft: var(--placard-soft);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-ok: var(--ok);
+  --color-on-ink: var(--on-ink);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --shadow-pop: 0 8px 24px -8px rgb(23 20 15 / 0.25);
+}
+
+/*
+ * Pages that still use stock blue/indigo/slate utilities follow the brand:
+ * light steps become placard tints, dark steps become ink, slate turns warm.
+ */
+@theme {
+  --color-blue-50: #fdf6d8;
+  --color-blue-100: #fbedb0;
+  --color-blue-200: #f5dc78;
+  --color-blue-300: #edc93f;
+  --color-blue-400: #c9a50e;
+  --color-blue-500: #4a443a;
+  --color-blue-600: #2b261f;
+  --color-blue-700: #17140f;
+  --color-blue-800: #17140f;
+  --color-blue-900: #0f0d0a;
+  --color-blue-950: #0a0907;
+
+  --color-indigo-50: #fdf6d8;
+  --color-indigo-100: #fbedb0;
+  --color-indigo-200: #f5dc78;
+  --color-indigo-300: #edc93f;
+  --color-indigo-400: #c9a50e;
+  --color-indigo-500: #4a443a;
+  --color-indigo-600: #2b261f;
+  --color-indigo-700: #17140f;
+  --color-indigo-800: #17140f;
+  --color-indigo-900: #0f0d0a;
+  --color-indigo-950: #0a0907;
+
+  --color-slate-50: #f7f6f3;
+  --color-slate-100: #efede8;
+  --color-slate-200: #e2dfd7;
+  --color-slate-300: #cdc8bc;
+  --color-slate-400: #756e62;
+  --color-slate-500: #6f685b;
+  --color-slate-600: #5c564b;
+  --color-slate-700: #453f36;
+  --color-slate-800: #2c2822;
+  --color-slate-900: #1c1915;
+  --color-slate-950: #0f0d0a;
+}
+
+/* Condensed display voice: Archivo's width axis pulled in, like vinyl placard lettering. */
+@utility font-display {
+  font-stretch: 72%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+html {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
+}
+
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+::selection {
+  background: var(--placard);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.on-ink :focus-visible {
+  outline-color: var(--placard);
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

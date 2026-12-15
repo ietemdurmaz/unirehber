@@ -8,11 +8,14 @@ import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
 const NAV_ITEMS = [
   { href: "/kesfet", label: "Keşfet" },
-  { href: "/barinma?tur=ev-oda", label: "Ev & Oda" },
+  { href: "/barinma?tur=ev-oda", label: "Ev ve oda" },
   { href: "/barinma?tur=yurt", label: "Yurtlar" },
-  { href: "/is-ilanlari", label: "Part-Time İşler" },
-  { href: "/rehber", label: "Şehir Rehberi" },
+  { href: "/is-ilanlari", label: "Part-time iş" },
+  { href: "/rehber", label: "Şehir rehberi" },
 ];
+
+const menuLink =
+  "flex min-h-11 items-center rounded-sm px-3 text-[15px] font-medium text-ink hover:bg-paper";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -23,6 +26,9 @@ export function Navbar() {
   const [fullName, setFullName] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -30,8 +36,21 @@ export function Navbar() {
         setDropdownOpen(false);
       }
     }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      // Menu items unmount on close; hand focus back to the toggle instead of dropping it to <body>.
+      const focused = document.activeElement;
+      if (focused && dropdownRef.current?.contains(focused)) accountButtonRef.current?.focus();
+      if (focused && mobileMenuRef.current?.contains(focused)) menuButtonRef.current?.focus();
+      setDropdownOpen(false);
+      setMenuOpen(false);
+    }
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   useEffect(() => {
@@ -102,32 +121,21 @@ export function Navbar() {
 
   const canPublish = userRole ? hasMinimumRole(userRole, "publisher") : false;
   const canAccessAdmin = userRole ? hasMinimumRole(userRole, "moderator") : false;
-  const avatarInitial = (fullName || username || "U").charAt(0).toUpperCase();
+  const avatarInitial = (fullName || username || "U").charAt(0).toLocaleUpperCase("tr-TR");
+  const publishHref = canPublish ? "/ilan-ekle" : "/basvuru";
+  const publishLabel = canPublish ? "İlan yayınla" : "Yayınlayıcı ol";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-              <path d="M6 12v5c3 3 9 3 12 0v-5" />
-            </svg>
-          </span>
-          <span className="text-lg font-extrabold tracking-tight text-slate-900">
-            UniRehber
-          </span>
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Link
+          href="/"
+          className="shrink-0 rounded-sm bg-placard px-2.5 py-1 font-display text-[26px] text-ink"
+        >
+          UniRehber
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Ana menü" className="hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map((item) => {
             const base = item.href.split("?")[0];
             const isActive = pathname === base && base !== "/barinma";
@@ -135,10 +143,11 @@ export function Navbar() {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                aria-current={isActive ? "page" : undefined}
+                className={`flex h-11 items-center border-b-[3px] px-3 text-[15px] font-medium transition-colors ${
                   isActive
-                    ? "bg-blue-50 text-blue-700"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    ? "border-ink text-ink"
+                    : "border-transparent text-ink-2 hover:border-line-strong hover:text-ink"
                 }`}
               >
                 {item.label}
@@ -147,87 +156,78 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2.5 lg:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <Link
-            href={canPublish ? "/ilan-ekle" : "/basvuru"}
-            className="rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+            href={publishHref}
+            className="flex h-11 items-center rounded-sm px-3 text-[15px] font-semibold text-ink underline decoration-placard decoration-[3px] hover:bg-paper"
           >
-            {canPublish ? "+ İlan Yayınla" : "Yayınlayıcı Ol"}
+            {publishLabel}
           </Link>
 
           {username ? (
             <div className="relative" ref={dropdownRef}>
               <button
+                ref={accountButtonRef}
                 type="button"
                 onClick={() => setDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3.5 text-sm font-semibold text-slate-800 transition hover:border-blue-300"
+                aria-expanded={dropdownOpen}
+                aria-controls="hesap-menusu"
+                className="flex h-11 items-center gap-2 rounded-sm border border-line py-1 pl-1.5 pr-3 text-sm font-semibold text-ink transition-colors hover:border-ink"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 items-center justify-center rounded-sm bg-ink text-sm font-bold text-placard"
+                >
                   {avatarInitial}
                 </span>
                 <span className="max-w-[130px] truncate">@{username}</span>
               </button>
 
               {dropdownOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-                  <div className="border-b border-slate-100 px-3 py-2.5">
-                    <p className="truncate text-sm font-bold text-slate-900">
-                      {fullName || `@${username}`}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">@{username}</p>
+                <div
+                  id="hesap-menusu"
+                  className="absolute right-0 mt-2 w-64 rounded-md border border-line bg-surface p-2 shadow-pop"
+                >
+                  <div className="border-b border-line px-3 pb-3 pt-2">
+                    <p className="truncate font-semibold text-ink">{fullName || `@${username}`}</p>
+                    <p className="truncate text-sm text-ink-3">@{username}</p>
                     {userRole && (
                       <span
-                        className={`mt-1.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ROLE_HIERARCHY[userRole].badgeClass}`}
+                        className={`mt-2 inline-flex rounded-sm border px-2 py-0.5 text-xs font-semibold ${ROLE_HIERARCHY[userRole].badgeClass}`}
                       >
                         {ROLE_HIERARCHY[userRole].label}
                       </span>
                     )}
                   </div>
 
-                  <div className="py-1 text-sm">
-                    <Link
-                      href="/profil"
-                      onClick={() => setDropdownOpen(false)}
-                      className="block rounded-xl px-3 py-2 font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Profilim &amp; Favorilerim
+                  <div className="py-1">
+                    <Link href="/profil" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                      Profilim ve favorilerim
                     </Link>
                     {!canPublish && (
-                      <Link
-                        href="/basvuru"
-                        onClick={() => setDropdownOpen(false)}
-                        className="block rounded-xl px-3 py-2 font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        Yayınlayıcı Başvurusu
+                      <Link href="/basvuru" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                        Yayınlayıcı başvurusu
                       </Link>
                     )}
                     {canPublish && (
-                      <Link
-                        href="/ilan-ekle"
-                        onClick={() => setDropdownOpen(false)}
-                        className="block rounded-xl px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50"
-                      >
-                        Yeni İlan Yayınla
+                      <Link href="/ilan-ekle" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                        Yeni ilan yayınla
                       </Link>
                     )}
                     {canAccessAdmin && (
-                      <Link
-                        href="/admin"
-                        onClick={() => setDropdownOpen(false)}
-                        className="block rounded-xl px-3 py-2 font-semibold text-slate-900 hover:bg-slate-100"
-                      >
-                        Yönetim Paneli
+                      <Link href="/admin" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                        Yönetim paneli
                       </Link>
                     )}
                   </div>
 
-                  <div className="border-t border-slate-100 pt-1">
+                  <div className="border-t border-line pt-1">
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
+                      className="flex min-h-11 w-full items-center rounded-sm px-3 text-left text-[15px] font-medium text-signal hover:bg-signal-soft"
                     >
-                      Çıkış Yap
+                      Çıkış yap
                     </button>
                   </div>
                 </div>
@@ -237,67 +237,77 @@ export function Navbar() {
             <>
               <Link
                 href="/giris"
-                className="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                className="flex h-11 items-center rounded-sm px-3 text-[15px] font-semibold text-ink hover:bg-paper"
               >
-                Giriş Yap
+                Giriş yap
               </Link>
               <Link
                 href="/kayit"
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700"
+                className="flex h-11 items-center rounded-sm bg-ink px-4 text-[15px] font-semibold text-surface transition-colors hover:bg-ink-2"
               >
-                Kayıt Ol
+                Kayıt ol
               </Link>
             </>
           )}
         </div>
 
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
-          aria-label="Menüyü aç veya kapat"
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 lg:hidden"
+          aria-expanded={menuOpen}
+          aria-controls="mobil-menu"
+          className="flex h-11 items-center gap-2 rounded-sm border border-ink px-3 text-sm font-semibold text-ink lg:hidden"
         >
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+            {menuOpen ? <path d="M4 4l12 12M16 4L4 16" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
+          </svg>
           {menuOpen ? "Kapat" : "Menü"}
         </button>
       </div>
 
       {menuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
-          <div className="flex flex-col gap-1 text-sm font-semibold text-slate-700">
+        <nav
+          ref={mobileMenuRef}
+          id="mobil-menu"
+          aria-label="Mobil menü"
+          className="border-t border-line bg-surface px-4 pb-5 pt-3 lg:hidden"
+        >
+          <div className="flex flex-col">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 hover:bg-slate-50"
+                className="flex min-h-12 items-center border-b border-line text-base font-medium text-ink"
               >
                 {item.label}
               </Link>
             ))}
             <Link
-              href={canPublish ? "/ilan-ekle" : "/basvuru"}
+              href={publishHref}
               onClick={() => setMenuOpen(false)}
-              className="rounded-xl px-3 py-2.5 text-blue-700 hover:bg-blue-50"
+              className="flex min-h-12 items-center border-b border-line text-base font-semibold text-ink underline decoration-placard decoration-[3px]"
             >
-              {canPublish ? "+ İlan Yayınla" : "Yayınlayıcı Ol"}
+              {publishLabel}
             </Link>
             {canAccessAdmin && (
               <Link
                 href="/admin"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-slate-900 hover:bg-slate-100"
+                className="flex min-h-12 items-center border-b border-line text-base font-medium text-ink"
               >
-                Yönetim Paneli
+                Yönetim paneli
               </Link>
             )}
 
-            <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+            <div className="mt-4 flex gap-2">
               {username ? (
                 <>
                   <Link
                     href="/profil"
                     onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-xl bg-blue-50 py-2.5 text-center text-sm font-semibold text-blue-700"
+                    className="flex min-h-12 flex-1 items-center justify-center truncate rounded-sm bg-placard px-3 font-semibold text-ink"
                   >
                     @{username}
                   </Link>
@@ -307,7 +317,7 @@ export function Navbar() {
                       setMenuOpen(false);
                       handleLogout();
                     }}
-                    className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600"
+                    className="min-h-12 rounded-sm border border-signal px-4 font-semibold text-signal"
                   >
                     Çıkış
                   </button>
@@ -317,22 +327,22 @@ export function Navbar() {
                   <Link
                     href="/giris"
                     onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-xl border border-slate-200 py-2.5 text-center text-slate-700"
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-sm border border-ink font-semibold text-ink"
                   >
-                    Giriş Yap
+                    Giriş yap
                   </Link>
                   <Link
                     href="/kayit"
                     onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-xl bg-blue-600 py-2.5 text-center text-white"
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-sm bg-ink font-semibold text-surface"
                   >
-                    Kayıt Ol
+                    Kayıt ol
                   </Link>
                 </>
               )}
             </div>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

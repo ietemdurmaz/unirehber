@@ -1,64 +1,56 @@
-import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/data/pilotData";
 import { Listing } from "@/types/listing";
 
-const CATEGORY_IMAGE: Record<Listing["category"], string> = {
-  "ev-oda": "/images/cat-apartment.jpg",
-  yurt: "/images/cat-dorm.jpg",
-  "part-time": "/images/cat-parttime.jpg",
-};
-
 const CATEGORY_LABEL: Record<Listing["category"], string> = {
-  "ev-oda": "Ev & Oda",
-  yurt: "Yurt & Apart",
-  "part-time": "Part-Time",
+  "ev-oda": "Ev ve oda",
+  yurt: "Yurt ve apart",
+  "part-time": "Part-time iş",
 };
 
 export function ListingCard({ listing }: { listing: Listing }) {
+  // Listings carry no photos yet; a stock image would misrepresent the place, so the card is type-led.
+  const place = [listing.cityName, listing.district].filter(Boolean).join(", ");
+  const campus = [listing.university, listing.distanceToCampus].filter(Boolean).join(", ");
+
   return (
     <Link
       href={`/ilan/${listing.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+      className="group flex h-full flex-col rounded-md border border-line bg-surface p-4 transition-colors hover:border-ink sm:p-5"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-        <Image
-          src={CATEGORY_IMAGE[listing.category]}
-          alt={listing.title}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition duration-500 group-hover:scale-[1.03]"
-        />
-        <span className="absolute left-3 top-3 rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-xs">
-          {CATEGORY_LABEL[listing.category]} · {listing.subCategory}
+      <div className="flex items-start justify-between gap-3">
+        <span className="rounded-sm bg-placard px-2 py-0.5 text-sm font-semibold text-ink">
+          {CATEGORY_LABEL[listing.category] ?? listing.category}
         </span>
-        <span className="absolute bottom-3 right-3 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs">
-          {formatPrice(listing.price, listing.priceUnit)}
-        </span>
+        {listing.postedAt && (
+          <span className="shrink-0 text-sm tabular-nums text-ink-3">{listing.postedAt}</span>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span className="font-semibold text-slate-800">
-              {listing.cityName} · {listing.district}
-            </span>
-            <span>{listing.postedAt}</span>
-          </div>
+      <h3 className="mt-3 line-clamp-2 font-display text-2xl text-ink group-hover:underline">
+        {listing.title}
+      </h3>
+      {listing.subCategory && <p className="mt-1 text-sm text-ink-2">{listing.subCategory}</p>}
 
-          <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 group-hover:text-blue-600">
-            {listing.title}
-          </h3>
+      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        {place && (
+          <>
+            <dt className="text-ink-3">Yer</dt>
+            <dd className="truncate text-ink">{place}</dd>
+          </>
+        )}
+        {campus && (
+          <>
+            <dt className="text-ink-3">Okul</dt>
+            <dd className="truncate text-ink">{campus}</dd>
+          </>
+        )}
+      </dl>
 
-          <p className="mt-1.5 line-clamp-1 text-xs text-slate-500">
-            {listing.university} · {listing.distanceToCampus}
-          </p>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-semibold">
-          <span className="text-emerald-700">✓ Doğrulanmış İlan</span>
-          <span className="text-blue-600 group-hover:underline">Detaylar →</span>
-        </div>
+      <div className="mt-auto pt-5">
+        <p className="border-t border-line pt-3 font-display text-2xl tabular-nums text-ink">
+          {formatPrice(listing.price, listing.priceUnit)}
+        </p>
       </div>
     </Link>
   );
