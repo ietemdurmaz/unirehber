@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/validation";
 
 export default function GirisPage() {
   const router = useRouter();
@@ -14,13 +15,14 @@ export default function GirisPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
     setLoading(true);
 
     try {
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -30,7 +32,9 @@ export default function GirisPage() {
         return;
       }
 
-      router.push("/");
+      // Read at submit time: avoids useSearchParams, which would need a Suspense boundary here.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(safeRedirectPath(next));
       router.refresh();
     } catch {
       setError("Giriş sırasında bir hata oluştu.");

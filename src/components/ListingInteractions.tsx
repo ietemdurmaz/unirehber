@@ -3,9 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import {
+  LIMITS,
+  cleanText,
+  isUuid,
+  sanitizePhone,
+  toWhatsAppNumber,
+  validateRating,
+} from "@/lib/validation";
 
 interface ReviewRow {
   id: string;
@@ -14,6 +19,8 @@ interface ReviewRow {
   created_at: string;
 }
 
+const REVIEWS_LIMIT = 50;
+
 export function ListingInteractions({
   listingId,
   contactPhone,
@@ -21,23 +28,21 @@ export function ListingInteractions({
   listingId: string;
   contactPhone: string;
 }) {
-  const isUuid = UUID_REGEX.test(listingId);
+  const validId = isUuid(listingId);
   const [userId, setUserId] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
+  const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const cleanPhone = contactPhone.replace(/[^0-9]/g, "");
-  const whatsappPhone = cleanPhone.startsWith("0")
-    ? `90${cleanPhone.slice(1)}`
-    : cleanPhone.startsWith("90")
-    ? cleanPhone
-    : `90${cleanPhone}`;
+  const telPhone = sanitizePhone(contactPhone);
+  const whatsappPhone = toWhatsAppNumber(contactPhone);
 
   useEffect(() => {
     let active = true;
@@ -50,35 +55,41 @@ export function ListingInteractions({
       if (!active) return;
       setUserId(user?.id ?? null);
 
-      if (!isUuid) return;
+      if (!validId) return;
 
-      const { data: reviewData } = await supabase
-        .from("reviews")
-        .select("id, rating, comment, created_at")
-        .eq("listing_id", listingId)
-        .order("created_at", { ascending: false });
-
-      if (active && reviewData) {
-        setReviews(reviewData as ReviewRow[]);
-      }
-
-      if (user) {
-        const { data: fav } = await supabase
-          .from("favorites")
-          .select("listing_id")
-          .eq("user_id", user.id)
+      const [reviewRes, favRes] = await Promise.all([
+        supabase
+          .from("reviews")
+          .select("id, rating, comment, created_at")
           .eq("listing_id", listingId)
-          .maybeSingle();
+          .order("created_at", { ascending: false })
+          .limit(REVIEWS_LIMIT),
+        user
+          ? supabase
+              .from("favorites")
+              .select("listing_id")
+              .eq("user_id", user.id)
+              .eq("listing_id", listingId)
+              .maybeSingle()
+          : null,
+      ]);
+      if (!active) return;
 
-        if (active) setIsFavorite(Boolean(fav));
+      if (reviewRes.error) {
+        setNotice("Yorumlar yüklenemedi. Sayfayı yenileyip tekrar dene.");
+      } else {
+        setReviews((reviewRes.data ?? []) as ReviewRow[]);
       }
+      if (favRes && !favRes.error) setIsFavorite(Boolean(favRes.data));
     }
 
-    load();
+    load().catch(() => {
+      if (active) setNotice("Bağlantı hatası: etkileşimler yüklenemedi.");
+    });
     return () => {
       active = false;
     };
-  }, [listingId, isUuid]);
+  }, [listingId, validId]);
 
   const toggleFavorite = async () => {
     setNotice(null);
@@ -86,100 +97,122 @@ export function ListingInteractions({
       setNotice("Favorilere eklemek için önce giriş yapmalısın.");
       return;
     }
-    if (!isUuid) {
-      setIsFavorite((prev) => !prev);
-      return;
-    }
+    if (!validId || favoriteBusy) return;
 
-    const supabase = createClient();
-    if (isFavorite) {
-      await supabase
-        .from("favorites")
-        .delete()
-        .eq("user_id", userId)
-        .eq("listing_id", listingId);
-      setIsFavorite(false);
-    } else {
-      await supabase
-        .from("favorites")
-        .insert({ user_id: userId, listing_id: listingId });
-      setIsFavorite(true);
+    setFavoriteBusy(true);
+    try {
+      const supabase = createClient();
+      if (isFavorite) {
+        const { error } = await supabase
+          .from("favorites")
+          .delete()
+          .eq("user_id", userId)
+          .eq("listing_id", listingId);
+        if (error) throw error;
+        setIsFavorite(false);
+      } else {
+        const { error } = await supabase
+          .from("favorites")
+          .insert({ user_id: userId, listing_id: listingId });
+        // 23505 = already a favorite (e.g. another tab); the end state is the same.
+        if (error && error.code !== "23505") throw error;
+        setIsFavorite(true);
+      }
+    } catch {
+      setNotice("Favori güncellenemedi. Lütfen tekrar dene.");
+    } finally {
+      setFavoriteBusy(false);
     }
   };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setNotice(null);
     if (!userId) {
       setNotice("Şikayet göndermek için giriş yapmalısın.");
       return;
     }
-    if (!reportReason.trim()) return;
+    if (reporting || !validId) return;
+    const reason = cleanText(reportReason, "Şikayet nedeni", LIMITS.reason);
+    if (!reason.ok) {
+      setNotice(reason.error);
+      return;
+    }
 
-    const supabase = createClient();
-    const { error } = await supabase.from("listing_reports").insert({
-      listing_id: listingId,
-      user_id: userId,
-      reason: reportReason.trim(),
-    });
+    setReporting(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("listing_reports").insert({
+        listing_id: listingId,
+        user_id: userId,
+        reason: reason.value,
+      });
 
-    if (error) {
-      setNotice("Şikayet gönderilemedi. Lütfen tekrar dene.");
-    } else {
-      setReportOpen(false);
-      setReportReason("");
-      setNotice("Bildirimin alındı, yönetim ekibimiz inceleyecektir.");
+      if (error) {
+        setNotice("Şikayet gönderilemedi. Lütfen tekrar dene.");
+      } else {
+        setReportOpen(false);
+        setReportReason("");
+        setNotice("Bildirimin alındı, yönetim ekibimiz inceleyecektir.");
+      }
+    } catch {
+      setNotice("Bağlantı hatası: şikayet gönderilemedi.");
+    } finally {
+      setReporting(false);
     }
   };
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId || !comment.trim()) return;
-
-    setSubmitting(true);
+    if (!userId || submitting || !validId) return;
     setNotice(null);
 
-    if (!isUuid) {
-      setReviews((prev) => [
-        {
-          id: String(Date.now()),
-          rating,
-          comment: comment.trim(),
-          created_at: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      setComment("");
-      setSubmitting(false);
+    const text = cleanText(comment, "Yorum", LIMITS.comment);
+    const stars = validateRating(rating);
+    if (!text.ok) {
+      setNotice(text.error);
+      return;
+    }
+    if (!stars.ok) {
+      setNotice(stars.error);
       return;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("reviews")
-      .insert({
-        listing_id: listingId,
-        user_id: userId,
-        rating,
-        comment: comment.trim(),
-      })
-      .select("id, rating, comment, created_at")
-      .single();
+    setSubmitting(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("reviews")
+        .insert({
+          listing_id: listingId,
+          user_id: userId,
+          rating: stars.value,
+          comment: text.value,
+        })
+        .select("id, rating, comment, created_at")
+        .single();
 
-    if (error) {
-      setNotice("Yorum eklenemedi. Lütfen tekrar dene.");
-    } else if (data) {
-      setReviews((prev) => [data as ReviewRow, ...prev]);
-      setComment("");
+      if (error || !data) {
+        setNotice("Yorum eklenemedi. Lütfen tekrar dene.");
+      } else {
+        setReviews((prev) => [data as ReviewRow, ...prev]);
+        setComment("");
+      }
+    } catch {
+      setNotice("Bağlantı hatası: yorum gönderilemedi.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (
     <div className="mt-8 space-y-6">
       {/* Hızlı İletişim & Aksiyon Barı */}
       <div className="flex flex-wrap items-center gap-2.5">
+        {telPhone && (
+          <>
         <a
-          href={`tel:${cleanPhone}`}
+          href={`tel:${telPhone}`}
           className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
         >
           Telefonla Ara
@@ -192,9 +225,13 @@ export function ListingInteractions({
         >
           WhatsApp&apos;tan Yaz
         </a>
+          </>
+        )}
         <button
           type="button"
           onClick={toggleFavorite}
+          disabled={favoriteBusy}
+          aria-pressed={isFavorite}
           className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
             isFavorite
               ? "bg-rose-600 text-white hover:bg-rose-700"
@@ -224,6 +261,7 @@ export function ListingInteractions({
             required
             rows={2}
             value={reportReason}
+            maxLength={LIMITS.reason}
             onChange={(e) => setReportReason(e.target.value)}
             placeholder="Şikayet nedenini kısaca yaz (ör. yanlış fiyat, kapora talebi, sahte ilan)..."
             className="mt-2 w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm focus:outline-none"
@@ -231,9 +269,10 @@ export function ListingInteractions({
           <div className="mt-2 flex gap-2">
             <button
               type="submit"
-              className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white"
+              disabled={reporting}
+              className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
             >
-              Bildirimi Gönder
+              {reporting ? "Gönderiliyor..." : "Bildirimi Gönder"}
             </button>
             <button
               type="button"
@@ -280,6 +319,7 @@ export function ListingInteractions({
               required
               rows={3}
               value={comment}
+              maxLength={LIMITS.comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Bu ev, yurt veya iş yeri hakkındaki deneyimini paylaş..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
@@ -295,7 +335,9 @@ export function ListingInteractions({
         ) : (
           <p className="mt-2 text-sm text-slate-500">
             Yorum ve puan bırakmak için{" "}
-            <Link href="/giris" className="font-semibold text-slate-900 underline">
+            <Link
+              href={`/giris?next=${encodeURIComponent(`/ilan/${listingId}`)}`}
+              className="font-semibold text-slate-900 underline">
               giriş yap
             </Link>
             .

@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS, cleanText, validatePhone } from "@/lib/validation";
 import { UserRole, hasMinimumRole } from "@/types/roles";
+
+const APPLICANT_TYPES = ["ev-sahibi", "yurt-isletmesi", "isveren", "kampus-temsilcisi"] as const;
+type ApplicantType = (typeof APPLICANT_TYPES)[number];
 
 export default function BasvuruPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>("student");
   const [checking, setChecking] = useState(true);
 
-  const [applicantType, setApplicantType] = useState<
-    "ev-sahibi" | "yurt-isletmesi" | "isveren" | "kampus-temsilcisi"
-  >("yurt-isletmesi");
+  const [applicantType, setApplicantType] = useState<ApplicantType>("yurt-isletmesi");
   const [organizationName, setOrganizationName] = useState("");
   const [citySlug, setCitySlug] = useState("erzincan");
   const [phone, setPhone] = useState("");
@@ -58,10 +60,19 @@ export default function BasvuruPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId) return;
+    if (!userId || submitting) return;
     setError(null);
-    setSubmitting(true);
 
+    const org = cleanText(organizationName, "Ad soyad / işletme adı", LIMITS.title);
+    if (!org.ok) return setError(org.error);
+    const tel = validatePhone(phone);
+    if (!tel.ok) return setError(tel.error);
+    const text = cleanText(note, "Kısa açıklama", LIMITS.note);
+    if (!text.ok) return setError(text.error);
+    if (!APPLICANT_TYPES.includes(applicantType)) return setError("Geçerli bir başvuru türü seç.");
+    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) return setError("Geçerli bir şehir seç.");
+
+    setSubmitting(true);
     try {
       const supabase = createClient();
       const { error: insertError } = await supabase
@@ -69,23 +80,26 @@ export default function BasvuruPage() {
         .insert({
           user_id: userId,
           applicant_type: applicantType,
-          organization_name: organizationName.trim(),
+          organization_name: org.value,
           city_slug: citySlug,
-          phone: phone.trim(),
-          note: note.trim(),
+          phone: tel.value,
+          note: text.value,
           status: "pending",
         });
 
       if (insertError) {
-        setError(`Başvuru gönderilemedi: ${insertError.message}`);
-        setSubmitting(false);
+        setError(
+          insertError.code === "23505"
+            ? "Zaten bekleyen bir başvurun var. Sonucunu bekleyebilirsin."
+            : "Başvuru gönderilemedi. Lütfen tekrar dene."
+        );
         return;
       }
 
       setSubmitted(true);
-      setSubmitting(false);
     } catch {
       setError("Başvuru gönderilirken bir hata oluştu.");
+    } finally {
       setSubmitting(false);
     }
   };
@@ -175,13 +189,7 @@ export default function BasvuruPage() {
                 <select
                   value={applicantType}
                   onChange={(e) =>
-                    setApplicantType(
-                      e.target.value as
-                        | "ev-sahibi"
-                        | "yurt-isletmesi"
-                        | "isveren"
-                        | "kampus-temsilcisi"
-                    )
+                    setApplicantType(e.target.value as ApplicantType)
                   }
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
                 >
@@ -218,6 +226,7 @@ export default function BasvuruPage() {
                 <input
                   required
                   type="text"
+                  maxLength={LIMITS.title}
                   value={organizationName}
                   onChange={(e) => setOrganizationName(e.target.value)}
                   placeholder="Örn: Yıldız Kız Öğrenci Yurdu"
@@ -231,6 +240,7 @@ export default function BasvuruPage() {
                 <input
                   required
                   type="tel"
+                  maxLength={LIMITS.phone}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="05XX XXX XX XX"
@@ -246,6 +256,7 @@ export default function BasvuruPage() {
               <textarea
                 required
                 rows={4}
+                maxLength={LIMITS.note}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="İşletmeniz, mülkünüz veya üniversite topluluğunuz hakkında kısa bilgi verin..."

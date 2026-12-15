@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 
 export default function KayitPage() {
   const [fullName, setFullName] = useState("");
@@ -17,15 +18,21 @@ export default function KayitPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
 
-    const cleanUsername = username
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_.]/g, "");
-
-    if (cleanUsername.length < 3) {
-      setError("Kullanıcı adı en az 3 karakter olmalıdır (küçük harf, rakam, _ veya .).");
+    const name = cleanText(fullName, "Ad soyad", LIMITS.name);
+    if (!name.ok) {
+      setError(name.error);
+      return;
+    }
+    const handle = normalizeUsername(username);
+    if (!handle.ok) {
+      setError(handle.error);
+      return;
+    }
+    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) {
+      setError("Geçerli bir şehir seç.");
       return;
     }
 
@@ -34,19 +41,28 @@ export default function KayitPage() {
     try {
       const supabase = createClient();
       const { error: signUpError } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: {
           data: {
-            full_name: fullName.trim(),
-            username: cleanUsername,
+            full_name: name.value,
+            username: handle.value,
             city_slug: citySlug,
           },
         },
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        const msg = signUpError.message.toLowerCase();
+        setError(
+          msg.includes("already registered")
+            ? "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene."
+            : msg.includes("password")
+            ? "Şifre yeterince güçlü değil. En az 6 karakterlik daha güçlü bir şifre seç."
+            : msg.includes("database error")
+            ? "Bu kullanıcı adı alınmış olabilir. Başka bir kullanıcı adı dene."
+            : "Kayıt tamamlanamadı. Bilgilerini kontrol edip tekrar dene."
+        );
         setLoading(false);
         return;
       }
@@ -93,6 +109,7 @@ export default function KayitPage() {
               <input
                 type="text"
                 required
+                maxLength={LIMITS.name}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Adın Soyadın"
@@ -109,6 +126,7 @@ export default function KayitPage() {
                 <input
                   type="text"
                   required
+                  maxLength={30}
                   value={username}
                   onChange={(e) => setUsername(e.target.value.toLowerCase())}
                   placeholder="kullaniciadin"

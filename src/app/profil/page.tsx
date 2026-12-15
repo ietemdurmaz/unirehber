@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
 export default function ProfilPage() {
@@ -10,6 +11,7 @@ export default function ProfilPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [savedUsername, setSavedUsername] = useState("");
   const [citySlug, setCitySlug] = useState("");
   const [role, setRole] = useState<UserRole>("student");
   const [favCount, setFavCount] = useState(0);
@@ -45,6 +47,7 @@ export default function ProfilPage() {
         if (!active) return;
         setFullName(profile?.full_name || "");
         setUsername(profile?.username || `uye_${user.id.slice(0, 6)}`);
+        setSavedUsername(profile?.username || "");
         setCitySlug(profile?.city_slug || "erzincan");
         setRole((profile?.role as UserRole) || "student");
         setFavCount(count ?? 0);
@@ -60,34 +63,50 @@ export default function ProfilPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId) return;
-    setSaving(true);
+    if (!userId || saving) return;
     setMessage(null);
 
-    const cleanUsername = username
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_.]/g, "");
+    const name = cleanText(fullName, "Ad soyad", LIMITS.name, { required: false });
+    if (!name.ok) return setMessage(name.error);
+    // Legacy stored usernames may not fit the new rule; only validate when it changes.
+    const usernameChanged = username.trim() !== savedUsername;
+    const handle = usernameChanged
+      ? normalizeUsername(username)
+      : { ok: true as const, value: savedUsername };
+    if (!handle.ok) return setMessage(handle.error);
 
-    if (cleanUsername.length < 3) {
-      setMessage("Kullanıcı adı en az 3 karakter olmalıdır (harf, rakam, _ veya .).");
+    setSaving(true);
+    try {
+      const supabase = createClient();
+      // select() makes an RLS-filtered no-op visible instead of a silent "success".
+      const { data, error } = await supabase
+        .from("profiles")
+        .update(
+          usernameChanged
+            ? { full_name: name.value, username: handle.value }
+            : { full_name: name.value }
+        )
+        .eq("id", userId)
+        .select("id")
+        .maybeSingle();
+
+      if (error || !data) {
+        setMessage(
+          error?.code === "23505"
+            ? "Bu kullanıcı adı başka bir üye tarafından kullanılıyor."
+            : "Profil güncellenemedi. Lütfen tekrar dene."
+        );
+      } else {
+        setFullName(name.value);
+        setUsername(handle.value);
+        setSavedUsername(handle.value);
+        setMessage("Profilin güncellendi!");
+      }
+    } catch {
+      setMessage("Bağlantı hatası: profil güncellenemedi.");
+    } finally {
       setSaving(false);
-      return;
     }
-
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName.trim(), username: cleanUsername })
-      .eq("id", userId);
-
-    if (error) {
-      setMessage("Bu kullanıcı adı kullanılıyor olabilir veya güncellenemedi.");
-    } else {
-      setUsername(cleanUsername);
-      setMessage("Profilin güncellendi!");
-    }
-    setSaving(false);
   };
 
   if (loading) {
@@ -181,6 +200,7 @@ export default function ProfilPage() {
               </label>
               <input
                 type="text"
+                maxLength={LIMITS.name}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
@@ -192,6 +212,7 @@ export default function ProfilPage() {
               </label>
               <input
                 type="text"
+                maxLength={30}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
