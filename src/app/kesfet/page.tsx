@@ -1,37 +1,28 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListingExplorer } from "@/components/ListingExplorer";
+import { ExplorerParams, ListingExplorer } from "@/components/ListingExplorer";
 import { ListingsFallback, PageIntro } from "@/app/_ui/PageIntro";
 
 export const metadata: Metadata = {
-  title: "Tüm ilanlar",
+  title: "İlanlar",
   description:
-    "6 pilot şehirdeki ev, yurt ve part-time iş ilanları. Üye olmadan bakabilirsin.",
+    "Kampüse yakın daire, oda, ev arkadaşı, yurt ve part-time iş ilanları. Şehre, kampüse ve bütçeye göre süz.",
 };
 
-interface KesfetPageProps {
-  searchParams: Promise<{ sehir?: string; tur?: string }>;
+type Props = { searchParams: Promise<ExplorerParams> };
+
+async function Content({ searchParams }: Props) {
+  return <ListingExplorer mode="all" params={await searchParams} />;
 }
 
-async function KesfetContent({ searchParams }: KesfetPageProps) {
-  const params = await searchParams;
-  return (
-    <ListingExplorer
-      mode="all"
-      initialCity={params.sehir || "all"}
-      initialType={params.tur || "all"}
-    />
-  );
-}
-
-export default function KesfetPage({ searchParams }: KesfetPageProps) {
+export default function KesfetPage({ searchParams }: Props) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-      <PageIntro title="Tüm ilanlar">
-        Ev, yurt ve iş ilanlarını şehre ve fiyata göre sırala. Üye olmadan bakabilirsin.
+      <PageIntro title="İlanlar">
+        Şehri, kampüsü ve bütçeni seç. Üye olmadan bakabilirsin.
       </PageIntro>
       <Suspense fallback={<ListingsFallback />}>
-        <KesfetContent searchParams={searchParams} />
+        <Content searchParams={searchParams} />
       </Suspense>
     </div>
   );

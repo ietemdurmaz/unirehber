@@ -29,22 +29,22 @@ export default async function YasalSayfa({ params }: Props) {
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:py-14">
       <article className="max-w-[65ch]">
-        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] text-ink">{doc.title}</h1>
-        <p className="mt-3 text-ink-3">Son güncelleme: {doc.updatedAt}</p>
+        <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] font-bold leading-[1.1] text-ink">{doc.title}</h1>
+        <p className="mt-3 text-ink-2">Son güncelleme: {doc.updatedAt}</p>
 
         <div className="mt-8 space-y-8">
           {doc.sections.map((section) => (
             <section key={section.heading}>
               <h2 className="text-xl font-semibold text-ink">{section.heading}</h2>
-              <p className="mt-2 text-lg leading-relaxed text-ink-2">{section.body}</p>
+              <p className="mt-2 text-[17px] leading-relaxed text-ink-2">{section.body}</p>
             </section>
           ))}
         </div>
       </article>
 
       <nav aria-label="Yasal metinler" className="lg:sticky lg:top-24 lg:self-start">
-        <h2 className="font-semibold text-ink">Yasal metinler</h2>
-        <ul className="mt-3 border-t-2 border-ink">
+        <h2 className="font-sans text-sm font-medium tracking-normal text-ink-2">Yasal metinler</h2>
+        <ul className="mt-2 border-t border-ink">
           {Object.values(LEGAL_DOCS).map((item) => {
             const current = item.slug === doc.slug;
             return (
@@ -53,11 +53,11 @@ export default async function YasalSayfa({ params }: Props) {
                   href={`/yasal/${item.slug}`}
                   aria-current={current ? "page" : undefined}
                   className={`flex min-h-11 items-center py-2 ${
-                    current ? "font-semibold text-ink" : "text-ink-2 hover:text-ink hover:underline"
+                    current ? "font-medium text-ink" : "text-ink-2 hover:text-ink hover:underline"
                   }`}
                 >
                   {current && (
-                    <span aria-hidden="true" className="mr-2 h-2.5 w-2.5 shrink-0 rounded-sm bg-placard ring-1 ring-ink" />
+                    <span aria-hidden="true" className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
                   )}
                   {item.title}
                 </Link>

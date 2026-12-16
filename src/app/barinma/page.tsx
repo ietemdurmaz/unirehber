@@ -1,37 +1,30 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListingExplorer } from "@/components/ListingExplorer";
+import { ExplorerParams, ListingExplorer } from "@/components/ListingExplorer";
 import { ListingsFallback, PageIntro } from "@/app/_ui/PageIntro";
 
 export const metadata: Metadata = {
-  title: "Kiralık ev, oda ve yurt ilanları",
-  description:
-    "6 pilot şehirde üniversitelere yakın kiralık ev, oda, ev arkadaşı ve yurt ilanları.",
+  title: "Ev, oda ve yurt ilanları",
+  description: "Üniversitelere yakın kiralık daire, oda, ev arkadaşı ve yurt ilanları.",
 };
 
-interface BarinmaPageProps {
-  searchParams: Promise<{ sehir?: string; tur?: string }>;
+type Props = { searchParams: Promise<ExplorerParams & { tur?: string }> };
+
+async function Content({ searchParams }: Props) {
+  const { tur, ...params } = await searchParams;
+  // Old links: ?tur=ev-oda limits to flats/rooms, ?tur=yurt preselects dorms.
+  if (tur === "yurt" && !params.tip) params.tip = "yurt";
+  return <ListingExplorer mode={tur === "ev-oda" ? "ev-oda" : "barinma"} params={params} />;
 }
 
-async function BarinmaContent({ searchParams }: BarinmaPageProps) {
-  const params = await searchParams;
-  return (
-    <ListingExplorer
-      mode="barinma"
-      initialCity={params.sehir || "all"}
-      initialType={params.tur || "all"}
-    />
-  );
-}
-
-export default function BarinmaPage({ searchParams }: BarinmaPageProps) {
+export default function BarinmaPage({ searchParams }: Props) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-      <PageIntro title="Kiralık ev, oda ve yurt">
-        6 pilot şehirde üniversitelere yakın ev, oda, ev arkadaşı ve yurt ilanları.
+      <PageIntro title="Ev, oda ve yurt">
+        Kampüse yakın daire, oda, ev arkadaşı ve yurt ilanları.
       </PageIntro>
       <Suspense fallback={<ListingsFallback />}>
-        <BarinmaContent searchParams={searchParams} />
+        <Content searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -1,4 +1,4 @@
-# UniRehber
+# ÜniAlo
 
 Üniversiteyi yeni kazanan veya farklı bir şehre taşınan öğrencilerin; **kiralık ev/oda**, **yurt (KYK & özel)**, **part-time iş** ve **şehir/kampüs rehberi** ihtiyaçlarını tek bir platformda toplayan web uygulaması.
 

@@ -44,6 +44,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      { source: "/basvuru", destination: "/ev-sahipleri#basvuru", permanent: true },
+      { source: "/hakkimizda", destination: "/guvenlik#hakkimizda", permanent: true },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -1,140 +1,101 @@
 @import "tailwindcss";
 
 /*
- * Palette: route-placard yellow, ink black, and a warm grey ground.
- * Red is reserved for warnings and errors.
+ * Paper ground, near-black ink, one indigo accent.
+ * Green only for verification/status, red only for errors and warnings.
  */
 :root {
-  --paper: #f4f3ef;
+  --paper: #faf9f6;
+  --paper-2: #f2f0eb;
   --surface: #ffffff;
-  --ink: #17140f;
-  --ink-2: #4a443a;
-  --ink-3: #6b6457;
-  --line: #dcd8ce;
-  --line-strong: #b9b3a6;
-  --placard: #f4c20d;
-  --placard-soft: #fbedb0;
-  --signal: #b42318;
-  --signal-soft: #fdecea;
-  --ok: #1f6b3a;
-  --on-ink: #ece8df;
+  --line: #ddd9d0;
+  --line-strong: #b9b4a9;
+  --ink: #18181b;
+  --ink-2: #52525b;
+  --ink-3: #66666e;
+  --accent: #2b3a8c;
+  --accent-hover: #212d6e;
+  --ok: #1e5631;
+  --danger: #b42318;
+  --danger-soft: #fdf3f2;
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
   --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-placard: var(--placard);
-  --color-placard-soft: var(--placard-soft);
-  --color-signal: var(--signal);
-  --color-signal-soft: var(--signal-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-ok: var(--ok);
-  --color-on-ink: var(--on-ink);
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --shadow-pop: 0 8px 24px -8px rgb(23 20 15 / 0.25);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-/*
- * Pages that still use stock blue/indigo/slate utilities follow the brand:
- * light steps become placard tints, dark steps become ink, slate turns warm.
- */
-@theme {
-  --color-blue-50: #fdf6d8;
-  --color-blue-100: #fbedb0;
-  --color-blue-200: #f5dc78;
-  --color-blue-300: #edc93f;
-  --color-blue-400: #c9a50e;
-  --color-blue-500: #4a443a;
-  --color-blue-600: #2b261f;
-  --color-blue-700: #17140f;
-  --color-blue-800: #17140f;
-  --color-blue-900: #0f0d0a;
-  --color-blue-950: #0a0907;
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
 
-  --color-indigo-50: #fdf6d8;
-  --color-indigo-100: #fbedb0;
-  --color-indigo-200: #f5dc78;
-  --color-indigo-300: #edc93f;
-  --color-indigo-400: #c9a50e;
-  --color-indigo-500: #4a443a;
-  --color-indigo-600: #2b261f;
-  --color-indigo-700: #17140f;
-  --color-indigo-800: #17140f;
-  --color-indigo-900: #0f0d0a;
-  --color-indigo-950: #0a0907;
+  html {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--line-strong) transparent;
+  }
 
-  --color-slate-50: #f7f6f3;
-  --color-slate-100: #efede8;
-  --color-slate-200: #e2dfd7;
-  --color-slate-300: #cdc8bc;
-  --color-slate-400: #756e62;
-  --color-slate-500: #6f685b;
-  --color-slate-600: #5c564b;
-  --color-slate-700: #453f36;
-  --color-slate-800: #2c2822;
-  --color-slate-900: #1c1915;
-  --color-slate-950: #0f0d0a;
-}
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    caret-color: var(--accent);
+  }
 
-/* Condensed display voice: Archivo's width axis pulled in, like vinyl placard lettering. */
-@utility font-display {
-  font-stretch: 72%;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.02;
-}
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
 
-html,
-body {
-  overflow-x: clip;
-}
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
 
-html {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
+  ::selection {
+    background: var(--accent);
+    color: #ffffff;
+  }
 
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  text-rendering: optimizeLegibility;
-}
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 
-p,
-li,
-dd {
-  text-wrap: pretty;
-}
+  .on-ink :focus-visible {
+    outline-color: #ffffff;
+  }
 
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-  overflow-wrap: break-word;
-  min-width: 0;
-}
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
 
-::selection {
-  background: var(--placard);
-  color: var(--ink);
-}
-
-:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.on-ink :focus-visible {
-  outline-color: var(--placard);
-}
-
-a {
-  text-underline-offset: 0.2em;
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

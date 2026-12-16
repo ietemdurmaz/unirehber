@@ -1,7 +1,17 @@
-export const SITE_NAME = "UniRehber";
+export const SITE_NAME = "ÜniAlo";
 
 export const SITE_DESCRIPTION =
-  "6 pilot şehirde onaylı yayınlayıcıların verdiği öğrenci evi, yurt ve part-time iş ilanları, şehir rehberiyle birlikte.";
+  "Kampüsüne yakın ev, oda ve ev arkadaşı ilanları. İlanları başvurusu incelenen ev sahipleri ve apartlar verir.";
+
+/** Company details are not final yet; every value shows as a visible placeholder until filled in. */
+export const COMPANY = {
+  legalName: "[YER TUTUCU: şirket unvanı]",
+  address: "[YER TUTUCU: açık adres]",
+  mersis: "[YER TUTUCU: MERSİS no]",
+  email: "[YER TUTUCU: destek e-posta adresi]",
+  kep: "[YER TUTUCU: KEP adresi]",
+  phone: "[YER TUTUCU: telefon]",
+} as const;
 
 const FALLBACK_SITE_URL = "https://unirehber.app";
 

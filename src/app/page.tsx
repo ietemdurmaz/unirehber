@@ -1,247 +1,243 @@
+import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { HeroMarketplaceSearch } from "@/components/HeroMarketplaceSearch";
-import { PILOT_CITIES } from "@/data/pilotData";
+import { Suspense } from "react";
+import { ListingsFallback, PhotoSlot } from "@/app/_ui/PageIntro";
+import { HomeSearch } from "@/components/HomeSearch";
+import { ListingRow, ListingRowHeader } from "@/components/ListingCard";
+import { buttonVariants } from "@/components/ui/button";
+import { fetchLatestHousingListings } from "@/lib/listings";
+import { cn } from "@/lib/utils";
+import { Listing } from "@/types/listing";
 
-const STEPS = [
+const CHECKS = [
   {
-    title: "Başvuru",
-    body: "Yurt işletmesi, ev sahibi, işveren ya da kampüs temsilcisi yayınlayıcı başvurusu yapar.",
+    title: "Öğrenci e-postası kontrolü",
+    body: "Öğrencinin .edu.tr adresini doğrulayan kontrolü hazırlıyoruz. Bu kontrol şu an devrede değil; bu yüzden hiçbir ilanda “doğrulandı” yazısı görmezsin.",
   },
   {
-    title: "İnceleme",
-    body: "Ekibimiz başvuruyu kontrol eder. Onaylanan hesap yayınlayıcı olur.",
+    title: "İlan ve adres teyidi",
+    body: "İlanı yalnızca başvurusu ekibimizce incelenen ev sahipleri ve apartlar verir. Adresi yerinde kontrol etmiyoruz; evi kendin görmeden anlaşma yapma.",
   },
   {
-    title: "Yayın",
-    body: "Yayınlayıcı ilanını ekler. Şüpheli bir ilanı detay sayfasından bize bildirebilirsin.",
-  },
-];
-
-const KINDS = [
-  {
-    title: "Kiralık ev ve oda",
-    body: "Daire, oda ve ev arkadaşı ilanları.",
-    href: "/barinma?tur=ev-oda",
-    cta: "Ev ve oda ilanları",
-  },
-  {
-    title: "Yurtlar",
-    body: "KYK ve özel yurtların yemek, servis ve oda bilgileri.",
-    href: "/barinma?tur=yurt",
-    cta: "Yurt ilanları",
-  },
-  {
-    title: "Part-time iş",
-    body: "Ders saatlerine uyan kafe, mağaza, özel ders ve uzaktan işler.",
-    href: "/is-ilanlari",
-    cta: "İş ilanları",
+    title: "Açık ücret ve depozito bilgisi",
+    body: "İlanda aylık kira yazar. Depozito, aidat ve faturaları ilan sahibine yazılı sor. Sözleşmede yazmayan bir ücreti ödeme.",
   },
 ];
 
 const FAQS = [
   {
     q: "İlanlara bakmak için üye olmam gerekiyor mu?",
-    a: "Hayır. Ev, yurt ve iş ilanlarını ve şehir rehberini üye olmadan görebilirsin. Favorilere eklemek ve yorum yazmak için ücretsiz öğrenci hesabı yeterli.",
+    a: "Hayır. İlanları üye olmadan görebilirsin. Favorilere eklemek, yorum yazmak ve şüpheli ilanı bildirmek için ücretsiz hesap açman yeterli.",
   },
   {
     q: "Neden herkes ilan veremiyor?",
-    a: "Sahte ve dolandırıcı ilanları önlemek için. İlan verme yetkisi yalnızca yayınlayıcı başvurusu onaylanan yurtlara, ev sahiplerine, işverenlere ve kampüs temsilcilerine açılır.",
+    a: "Sahte ilanı ve kapora dolandırıcılığını azaltmak için. İlan verme yetkisi, başvurusu incelenip onaylanan ev sahiplerine, apartlara ve yurtlara açılır.",
   },
   {
     q: "Hangi şehirlerdesiniz?",
-    a: "Şu an 6 pilot şehirdeyiz: Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari.",
+    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
   },
   {
-    q: "Yurdum ya da işyerim için nasıl ilan veririm?",
-    a: "Yayınlayıcı başvurusu formunu gönder. Ekibimiz başvurunu onayladığında hesabın yayınlayıcı olur ve ilanını kendin eklersin.",
+    q: "Kapora istenirse ne yapmalıyım?",
+    a: "Evi görmeden ve sözleşme imzalamadan para gönderme. Ön ödeme isteyen ilanı, ilan sayfasındaki “İlanı bildir” bağlantısıyla bize ilet.",
+  },
+  {
+    q: "ÜniAlo ücret alıyor mu?",
+    a: "İlanlara bakmak ücretsiz. Ev sahipleri ve apartlar için ücretler Ev Sahipleri sayfasındaki tabloda; kesinleşmeyen tutarlar orada yer tutucu olarak duruyor.",
   },
 ];
+
+async function getLatest(): Promise<Listing[]> {
+  "use cache";
+  cacheLife("minutes");
+  return fetchLatestHousingListings(5);
+}
+
+async function LatestListings() {
+  let listings: Listing[] | null = null;
+  try {
+    listings = await getLatest();
+  } catch (err) {
+    console.error("home listings query failed", err instanceof Error ? err.message : err);
+  }
+
+  if (listings && listings.length > 0) {
+    return (
+      <>
+        <ListingRowHeader />
+        <ul>
+          {listings.map((l) => (
+            <ListingRow key={l.id} listing={l} />
+          ))}
+        </ul>
+      </>
+    );
+  }
+
+  // No real rows to show: one clearly marked sample row explains the format, nothing more.
+  return (
+    <>
+      <p className="mb-4 text-ink-2">
+        {listings === null
+          ? "İlanlar şu an yüklenemedi. Biraz sonra tekrar dene."
+          : "Henüz yayında ilan yok. Bir ilan şöyle görünecek:"}
+      </p>
+      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-y border-line py-5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+        <PhotoSlot label="[YER TUTUCU: ilan fotoğrafı]" className="row-span-2 aspect-[4/3] w-full text-[10px]" />
+        <p className="text-lg font-semibold text-ink">[YER TUTUCU: örnek ilan başlığı]</p>
+        <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[15px] sm:col-span-1 sm:col-start-2 sm:grid-cols-4">
+          {[
+            ["Kira", "[YER TUTUCU] ₺ / ay"],
+            ["Kampüse", "[YER TUTUCU] dk yürüme ya da otobüs"],
+            ["Faturalar", "Dahil ya da hariç"],
+            ["Eşya", "Eşyalı ya da eşyasız"],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-sm text-ink-2">{k}</dt>
+              <dd className="tabular-nums text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <p className="mt-3 text-sm text-ink-2">
+        İlan sahibi .edu.tr adresini doğruladığında satırda “.edu.tr doğrulamalı” yazacak. Bu kontrol
+        henüz devrede değil.
+      </p>
+    </>
+  );
+}
 
 export default function HomePage() {
   return (
     <>
-      <section className="bg-placard">
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6 lg:pb-14 lg:pt-14">
-          <h1 className="max-w-[13ch] font-display text-[clamp(2.75rem,8.5vw,5.75rem)] text-ink">
-            Kampüse yakın ev, yurt ve iş
-          </h1>
-          <p className="mt-4 max-w-xl text-lg leading-snug text-ink sm:text-xl">
-            İlanları yalnızca başvurusu onaylanan yayınlayıcılar verir. Bakmak için üye olman
-            gerekmez.
-          </p>
-
-          <div className="mt-7">
-            <HeroMarketplaceSearch />
-          </div>
-
-          <div className="mt-10">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-lg font-semibold text-ink">Pilot şehirler</h2>
-              <Link
-                href="/rehber"
-                className="flex min-h-11 items-center font-semibold text-ink underline decoration-2 hover:no-underline"
-              >
-                Şehir rehberini aç
-              </Link>
+      {/* Hero: asymmetric two columns */}
+      <section className="border-b border-line">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:py-20">
+          <div className="flex flex-col justify-between gap-10">
+            <div>
+              <h1 className="max-w-[18ch] text-[clamp(2.25rem,5.5vw,3.75rem)] font-bold leading-[1.05] text-ink">
+                Kampüsüne yakın ev ve ev arkadaşını doğrudan bul
+              </h1>
+              <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-ink-2">
+                İlanları, başvurusu incelenen ev sahipleri ve apartlar verir. Arada emlakçı yok;
+                ilan sahibiyle doğrudan konuşursun. Bakmak için üye olman gerekmez.
+              </p>
             </div>
-            <ul className="relative mt-3 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6 lg:before:absolute lg:before:left-0 lg:before:right-[calc((100%-5rem)/6-1.75rem)] lg:before:top-[21px] lg:before:h-[3px] lg:before:bg-ink">
-              {PILOT_CITIES.map((city) => (
-                <li key={city.slug}>
-                  <Link href={`/kesfet?sehir=${city.slug}`} className="group flex flex-col items-start">
-                    <span className="relative flex h-11 min-w-14 items-center justify-center rounded-sm border-2 border-ink bg-surface px-2 font-display text-2xl tabular-nums text-ink transition-colors group-hover:bg-ink group-hover:text-placard">
-                      <span className="sr-only">Plaka </span>
-                      {city.plateCode}
-                    </span>
-                    <span className="mt-2 text-lg font-semibold leading-tight text-ink group-hover:underline">
-                      {city.name}
-                    </span>
-                    <span className="text-sm text-ink-2">
-                      {city.universities.length} üniversite
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <HomeSearch />
           </div>
+          <PhotoSlot
+            label="[YER TUTUCU: doğal ışıklı öğrenci dairesi fotoğrafı]"
+            className="aspect-[4/3] w-full rounded-md text-sm lg:aspect-auto lg:min-h-[28rem]"
+          />
         </div>
       </section>
 
-      <section className="bg-paper">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-24">
-          <div>
-            <h2 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] text-ink">
-              Herkes ilan veremez
-            </h2>
-            <p className="mt-4 max-w-md text-lg leading-relaxed text-ink-2">
-              Sahte ilanı ve kapora dolandırıcılığını azaltmak için ilan verme yetkisi
-              başvuruyla açılır.
-            </p>
-          </div>
+      {/* Directory preview: full width, newspaper rhythm */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink pb-3">
+          <h2 className="text-2xl font-bold text-ink sm:text-3xl">Son eklenen ilanlar</h2>
+          <Link href="/kesfet" className="text-[15px] font-medium text-accent underline hover:text-accent-hover">
+            Bütün ilanlar
+          </Link>
+        </div>
+        <div className="mt-2">
+          <Suspense fallback={<ListingsFallback />}>
+            <LatestListings />
+          </Suspense>
+        </div>
+      </section>
 
-          <ol className="border-t-2 border-ink">
-            {STEPS.map((step, i) => (
+      {/* Checks: narrow heading column, ruled numbered list */}
+      <section className="border-t border-line bg-paper-2">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16 lg:py-20">
+          <div>
+            <h2 className="text-2xl font-bold text-ink sm:text-3xl">Neyi kontrol ediyoruz?</h2>
+            <p className="mt-3 max-w-sm leading-relaxed text-ink-2">
+              Neyin yapıldığını ve neyin henüz yapılmadığını açıkça yazıyoruz.
+            </p>
+            <Link href="/guvenlik" className="mt-4 inline-block text-[15px] font-medium text-accent underline hover:text-accent-hover">
+              Güvenlik sayfası
+            </Link>
+          </div>
+          <ol className="border-t border-ink">
+            {CHECKS.map((c, i) => (
               <li
-                key={step.title}
-                className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 border-b border-line py-5"
+                key={c.title}
+                className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 border-b border-line py-6 sm:grid-cols-[4.5rem_minmax(0,1fr)]"
               >
-                <span aria-hidden="true" className="font-display text-3xl tabular-nums text-ink">
-                  {i + 1}
+                <span aria-hidden="true" className="font-display text-2xl font-semibold tabular-nums text-ink-2 sm:text-3xl">
+                  {String(i + 1).padStart(2, "0")}
                 </span>
                 <div>
-                  <h3 className="text-lg font-semibold text-ink">{step.title}</h3>
-                  <p className="mt-1 leading-relaxed text-ink-2">{step.body}</p>
+                  <h3 className="text-lg font-semibold text-ink">{c.title}</h3>
+                  <p className="mt-1.5 max-w-[60ch] leading-relaxed text-ink-2">{c.body}</p>
                 </div>
               </li>
             ))}
           </ol>
-
-          <div className="flex flex-col gap-4 rounded-md border border-signal bg-signal-soft p-5 sm:flex-row sm:items-center sm:p-6 lg:col-span-2">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="h-7 w-7 shrink-0 text-signal"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01" />
-            </svg>
-            <p className="flex-1 leading-relaxed text-ink">
-              <strong className="font-semibold">Evi ya da yurdu görmeden kapora gönderme.</strong>{" "}
-              Sözleşmeden önce ön ödeme isteyen ilanı bize bildir.
-            </p>
-            <Link
-              href="/yasal/ilan-kurallari"
-              className="flex min-h-11 shrink-0 items-center font-semibold text-ink underline decoration-2 hover:no-underline"
-            >
-              Güvenlik kurallarını oku
-            </Link>
-          </div>
         </div>
       </section>
 
-      <section className="bg-surface">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-          <h2 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] text-ink">
-            Ne tür ilanlar var?
-          </h2>
-          <ul className="mt-8 border-t-2 border-ink">
-            {KINDS.map((kind) => (
-              <li
-                key={kind.title}
-                className="grid gap-3 border-b border-line py-6 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_12rem] md:items-center md:gap-8"
-              >
-                <h3 className="font-display text-3xl text-ink sm:text-4xl">{kind.title}</h3>
-                <p className="text-lg leading-relaxed text-ink-2">{kind.body}</p>
-                <Link
-                  href={kind.href}
-                  className="flex min-h-12 items-center justify-center rounded-sm border-2 border-ink px-5 font-semibold text-ink transition-colors hover:bg-ink hover:text-placard"
-                >
-                  {kind.cta}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="bg-paper">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-            <h2 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] text-ink">
-              Sık sorulan sorular
+      {/* B2B band: dark, wide, two unequal columns */}
+      <section className="on-ink bg-ink text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:py-20">
+          <div>
+            <h2 className="max-w-[20ch] text-3xl font-bold leading-tight sm:text-4xl">
+              Ev sahibi ya da apart işletmecisi misiniz?
             </h2>
-            <div className="border-t-2 border-ink">
-              {FAQS.map((item) => (
-                <details key={item.q} className="group border-b border-line">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                    {item.q}
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      className="h-5 w-5 shrink-0 transition-transform group-open:rotate-45"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                    >
-                      <path d="M10 3v14M3 10h14" />
-                    </svg>
-                  </summary>
-                  <p className="max-w-[65ch] pb-5 pr-8 leading-relaxed text-ink-2">{item.a}</p>
-                </details>
-              ))}
+            <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-[#d4d4d8]">
+              Başvurunuz onaylanınca ilanlarınızı kendiniz girersiniz. Öğrenciler sizi doğrudan
+              telefonla ya da WhatsApp&apos;tan arar.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/ev-sahipleri#basvuru" className={cn(buttonVariants(), "bg-white text-ink hover:bg-paper-2")}>
+                Başvuru yap
+              </Link>
+              <Link
+                href="/ev-sahipleri#ucretler"
+                className={cn(buttonVariants({ variant: "outline" }), "border-[#52525b] bg-transparent text-white hover:border-white")}
+              >
+                Ücretleri gör
+              </Link>
             </div>
           </div>
+          <dl className="border-t border-[#3f3f46] text-[15px]">
+            {[
+              ["Başvuru", "Ad, telefon ve kısa açıklamanızı ekibimiz inceler."],
+              ["Yayın", "Onaydan sonra ilanınızı kendiniz eklersiniz."],
+              ["Ücret", "Tutarlar kesinleşince Ev Sahipleri sayfasında yazacak."],
+            ].map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-b border-[#3f3f46] py-4">
+                <dt className="text-[#a1a1aa]">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <section className="bg-placard">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:py-20">
-          <div className="max-w-2xl">
-            <h2 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] text-ink">
-              Yurdun, evin ya da işyerin mi var?
-            </h2>
-            <p className="mt-3 text-lg leading-relaxed text-ink">
-              İlan vermek için önce yayınlayıcı başvurusu yap. Onaylandığında ilanlarını kendin
-              eklersin.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/basvuru"
-              className="flex min-h-12 items-center rounded-sm bg-ink px-6 font-semibold text-placard transition-colors hover:bg-ink-2"
-            >
-              Yayınlayıcı başvurusu yap
-            </Link>
-            <Link
-              href="/iletisim"
-              className="flex min-h-12 items-center rounded-sm border-2 border-ink px-5 font-semibold text-ink transition-colors hover:bg-surface"
-            >
-              Bize yaz
-            </Link>
-          </div>
+      {/* FAQ: single narrow column, thin rules */}
+      <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:py-20">
+        <h2 className="text-2xl font-bold text-ink sm:text-3xl">Sık sorulan sorular</h2>
+        <div className="mt-6 border-t border-line">
+          {FAQS.map((item) => (
+            <details key={item.q} className="group border-b border-line">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-[17px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+                {item.q}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4 shrink-0 text-ink-2 transition-transform group-open:rotate-45"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M8 2v12M2 8h12" />
+                </svg>
+              </summary>
+              <p className="max-w-[62ch] pb-5 pr-8 leading-relaxed text-ink-2">{item.a}</p>
+            </details>
+          ))}
         </div>
       </section>
     </>

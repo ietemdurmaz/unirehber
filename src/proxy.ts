@@ -4,7 +4,7 @@ import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/env";
 import { UserRole, hasMinimumRole } from "@/types/roles";
 
 // UX gate only: RLS in Postgres is the real authorization.
-const AUTH_REQUIRED = ["/ilan-ekle", "/profil", "/basvuru", "/admin"];
+const AUTH_REQUIRED = ["/ilan-ekle", "/profil", "/admin"];
 const STAFF_ONLY = ["/admin"];
 
 function matches(pathname: string, prefixes: string[]): boolean {

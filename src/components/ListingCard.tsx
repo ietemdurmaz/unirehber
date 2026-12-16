@@ -1,57 +1,77 @@
 import Link from "next/link";
+import { PhotoSlot } from "@/app/_ui/PageIntro";
 import { formatPrice } from "@/data/pilotData";
+import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { Listing } from "@/types/listing";
 
-const CATEGORY_LABEL: Record<Listing["category"], string> = {
-  "ev-oda": "Ev ve oda",
-  yurt: "Yurt ve apart",
-  "part-time": "Part-time iş",
-};
+const COLS =
+  "xl:grid-cols-[5rem_minmax(0,1fr)_7rem_7rem_5.75rem_5.75rem] xl:items-center xl:gap-x-4";
 
-export function ListingCard({ listing }: { listing: Listing }) {
-  // Listings carry no photos yet; a stock image would misrepresent the place, so the card is type-led.
-  const place = [listing.cityName, listing.district].filter(Boolean).join(", ");
-  const campus = [listing.university, listing.distanceToCampus].filter(Boolean).join(", ");
+/** Column labels for the directory list; hidden on phones where each row labels its own facts. */
+export function ListingRowHeader() {
+  return (
+    <div
+      aria-hidden="true"
+      className={`hidden border-b border-ink py-2 text-xs font-medium text-ink-2 xl:grid ${COLS}`}
+    >
+      <span>Fotoğraf</span>
+      <span>İlan</span>
+      <span className="text-right">Kira</span>
+      <span>Kampüse</span>
+      <span>Faturalar</span>
+      <span>Eşya</span>
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-1.5 xl:block">
+      <dt className="text-ink-2 xl:sr-only">{label}:</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
+  );
+}
+
+const UNKNOWN = <span className="text-ink-3">Belirtilmedi</span>;
+
+export function ListingRow({ listing }: { listing: Listing }) {
+  const place = [listing.district, listing.cityName].filter(Boolean).join(", ");
+  const type = TYPE_LABELS[listingType(listing)];
+  const isHousing = listing.category !== "part-time";
 
   return (
-    <Link
-      href={`/ilan/${listing.id}`}
-      className="group flex h-full flex-col rounded-md border border-line bg-surface p-4 transition-colors hover:border-ink sm:p-5"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="rounded-sm bg-placard px-2 py-0.5 text-sm font-semibold text-ink">
-          {CATEGORY_LABEL[listing.category] ?? listing.category}
-        </span>
-        {listing.postedAt && (
-          <span className="shrink-0 text-sm tabular-nums text-ink-3">{listing.postedAt}</span>
-        )}
-      </div>
+    <li className={`relative grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-line py-5 ${COLS}`}>
+      <PhotoSlot label="[YER TUTUCU: ilan fotoğrafı]" className="aspect-[4/3] w-full text-[10px]" />
 
-      <h3 className="mt-3 line-clamp-2 font-display text-2xl text-ink group-hover:underline">
-        {listing.title}
-      </h3>
-      {listing.subCategory && <p className="mt-1 text-sm text-ink-2">{listing.subCategory}</p>}
-
-      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        {place && (
-          <>
-            <dt className="text-ink-3">Yer</dt>
-            <dd className="truncate text-ink">{place}</dd>
-          </>
-        )}
-        {campus && (
-          <>
-            <dt className="text-ink-3">Okul</dt>
-            <dd className="truncate text-ink">{campus}</dd>
-          </>
-        )}
-      </dl>
-
-      <div className="mt-auto pt-5">
-        <p className="border-t border-line pt-3 font-display text-2xl tabular-nums text-ink">
-          {formatPrice(listing.price, listing.priceUnit)}
+      <div className="min-w-0">
+        <p className="text-sm text-ink-2">
+          {type} · {place}
         </p>
+        <h3 className="mt-0.5 text-lg font-semibold leading-snug text-ink">
+          <Link
+            href={`/ilan/${listing.id}`}
+            className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent"
+          >
+            {listing.title}
+          </Link>
+        </h3>
+        {listing.university && <p className="mt-0.5 truncate text-sm text-ink-2">{listing.university}</p>}
       </div>
-    </Link>
+
+      <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[15px] sm:grid-cols-4 xl:contents">
+        <div className="col-span-2 sm:col-span-1 xl:text-right">
+          <dt className="sr-only">{isHousing ? "Kira" : "Ücret"}</dt>
+          <dd className="font-semibold tabular-nums text-ink">
+            {formatPrice(listing.price, listing.priceUnit)}
+          </dd>
+        </div>
+        <Fact label="Kampüse">
+          <span className="tabular-nums">{listing.distanceToCampus || "Belirtilmedi"}</span>
+        </Fact>
+        <Fact label="Faturalar">{isHousing ? UNKNOWN : "—"}</Fact>
+        <Fact label="Eşya">{isHousing ? UNKNOWN : "—"}</Fact>
+      </dl>
+    </li>
   );
 }

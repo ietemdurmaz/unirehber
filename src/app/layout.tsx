@@ -1,22 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
-import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Navbar } from "@/components/Navbar";
-import { PilotBanner } from "@/components/PilotBanner";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/data/site";
 import "./globals.css";
 
-const archivo = Archivo({
-  variable: "--font-archivo",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin", "latin-ext"],
-  axes: ["wdth"],
-  // optional: the condensed display face has no width-matched fallback, so a late swap would reflow headings.
-  display: "optional",
 });
 
-const DEFAULT_TITLE = "UniRehber: öğrenciler için ev, yurt ve part-time iş";
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "700"],
+});
+
+const DEFAULT_TITLE = "ÜniAlo: kampüsüne yakın ev, oda ve ev arkadaşı";
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL,
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#17140f",
+  themeColor: "#faf9f6",
   colorScheme: "light",
 };
 
@@ -41,25 +42,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" className={`${archivo.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-paper pb-[calc(4rem+env(safe-area-inset-bottom))] text-ink lg:pb-0">
+    <html lang="tr" className={`${inter.variable} ${jakarta.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-paper text-ink">
         <a
           href="#icerik"
-          className="sr-only rounded-sm bg-placard px-4 py-3 font-semibold text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+          className="sr-only rounded-md bg-accent px-4 py-3 font-medium text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
         >
           İçeriğe geç
         </a>
-        <PilotBanner />
-        <Suspense fallback={<div className="h-16 border-b border-line bg-surface" />}>
+        <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
           <Navbar />
         </Suspense>
         <main id="icerik" tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </main>
         <Footer />
-        <Suspense fallback={null}>
-          <MobileBottomNav />
-        </Suspense>
       </body>
     </html>
   );

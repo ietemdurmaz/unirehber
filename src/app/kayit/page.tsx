@@ -1,20 +1,31 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PILOT_CITIES } from "@/data/pilotData";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
+import { WRITABLE_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 
+type Field = "name" | "username" | "email" | "password" | null;
+
+const MIN_PASSWORD = 8;
+
 export default function KayitPage() {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [citySlug, setCitySlug] = useState("erzincan");
+  const [citySlug, setCitySlug] = useState<string>(WRITABLE_CITIES[0]?.slug ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<{ field: Field; text: string } | null>(null);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const fail = (field: Field, text: string) => setError({ field, text });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,195 +33,169 @@ export default function KayitPage() {
     setError(null);
 
     const name = cleanText(fullName, "Ad soyad", LIMITS.name);
-    if (!name.ok) {
-      setError(name.error);
-      return;
-    }
+    if (!name.ok) return fail("name", name.error);
     const handle = normalizeUsername(username);
-    if (!handle.ok) {
-      setError(handle.error);
-      return;
+    if (!handle.ok) return fail("username", handle.error);
+    const mail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return fail("email", "Geçerli bir e-posta adresi yaz.");
+    if (password.length < MIN_PASSWORD) {
+      return fail("password", `Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
     }
-    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) {
-      setError("Geçerli bir şehir seç.");
-      return;
-    }
+    if (!WRITABLE_CITIES.some((c) => c.slug === citySlug)) return fail(null, "Listeden bir şehir seç.");
 
     setLoading(true);
-
     try {
-      const supabase = createClient();
-      const { error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
+      const { data, error: signUpError } = await createClient().auth.signUp({
+        email: mail,
         password,
-        options: {
-          data: {
-            full_name: name.value,
-            username: handle.value,
-            city_slug: citySlug,
-          },
-        },
+        options: { data: { full_name: name.value, username: handle.value, city_slug: citySlug } },
       });
 
       if (signUpError) {
         const msg = signUpError.message.toLowerCase();
-        setError(
-          msg.includes("already registered")
-            ? "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene."
-            : msg.includes("password")
-            ? "Şifre yeterince güçlü değil. En az 6 karakterlik daha güçlü bir şifre seç."
-            : msg.includes("database error")
-            ? "Bu kullanıcı adı alınmış olabilir. Başka bir kullanıcı adı dene."
-            : "Kayıt tamamlanamadı. Bilgilerini kontrol edip tekrar dene."
-        );
+        if (msg.includes("already registered")) {
+          fail("email", "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.");
+        } else if (msg.includes("password")) {
+          fail("password", "Şifre yeterince güçlü değil. Harf ve rakam karıştırarak daha uzun bir şifre seç.");
+        } else {
+          fail(null, "Hesap açılamadı. Bilgilerini kontrol edip tekrar dene.");
+        }
         setLoading(false);
         return;
       }
 
-      setSuccess(true);
+      if (data.session) {
+        router.push("/profil");
+        router.refresh();
+        return;
+      }
+      setNeedsConfirm(true);
       setLoading(false);
     } catch {
-      setError("Kayıt sırasında bir hata oluştu.");
+      fail(null, "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
       setLoading(false);
     }
   };
 
+  const invalid = (field: Field) => (error?.field === field ? true : undefined);
+  const describedBy = (field: Field, hint?: string) =>
+    [error?.field === field ? "kayit-hata" : null, hint].filter(Boolean).join(" ") || undefined;
+
   return (
-    <div className="mx-auto flex min-h-[75vh] max-w-md items-center px-4 py-12">
-      <div className="w-full rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xs">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Öğrenci Hesabı Oluştur
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          E-posta adresin gizli kalır; toplulukta seçtiğin @kullaniciadi görünür.
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-20">
+      <div className="max-w-md">
+        <h1 className="text-3xl font-bold text-ink">Hesap aç</h1>
+        <p className="mt-2 text-ink-2">
+          E-posta adresin gizli kalır. Toplulukta yalnızca kullanıcı adın görünür.
         </p>
 
-        {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-            {error}
-          </div>
-        )}
-
-        {success ? (
-          <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800">
-            <strong>Hesabın oluşturuldu!</strong> E-posta doğrulaması açıksa gelen kutunu
-            kontrol edebilir veya doğrudan{" "}
-            <Link href="/giris" className="font-semibold underline">
-              giriş yapabilirsin
+        {needsConfirm ? (
+          <div className="mt-8 space-y-4">
+            <Alert tone="success">
+              Hesabın oluşturuldu. {email.trim()} adresine bir onay bağlantısı gönderdik; bağlantıya
+              tıkladıktan sonra giriş yapabilirsin.
+            </Alert>
+            <Link href="/giris" className={buttonVariants({ variant: "outline" })}>
+              Giriş sayfasına git
             </Link>
-            .
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+            {error && (
+              <Alert tone="error" id="kayit-hata">
+                {error.text}
+              </Alert>
+            )}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Ad Soyad
-              </label>
-              <input
-                type="text"
-                required
+              <Label htmlFor="k-ad">Ad soyad</Label>
+              <Input
+                id="k-ad"
+                autoComplete="name"
                 maxLength={LIMITS.name}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Adın Soyadın"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+                aria-invalid={invalid("name")}
+                aria-describedby={describedBy("name")}
               />
             </div>
-
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Kullanıcı Adı (Instagram tarzı)
-              </label>
-              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 focus-within:border-slate-900 focus-within:bg-white">
-                <span className="text-sm font-semibold text-slate-400">@</span>
-                <input
-                  type="text"
-                  required
-                  maxLength={30}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                  placeholder="kullaniciadin"
-                  className="w-full bg-transparent py-2.5 pl-1 text-sm text-slate-900 focus:outline-none"
-                />
-              </div>
+              <Label htmlFor="k-kullanici">Kullanıcı adı</Label>
+              <Input
+                id="k-kullanici"
+                autoComplete="username"
+                autoCapitalize="none"
+                maxLength={30}
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                aria-invalid={invalid("username")}
+                aria-describedby={describedBy("username", "k-kullanici-ipucu")}
+              />
+              <FieldHint id="k-kullanici-ipucu">3-30 karakter: küçük harf, rakam, alt çizgi ya da nokta.</FieldHint>
             </div>
-
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Şehir
-              </label>
-              <select
-                value={citySlug}
-                onChange={(e) => setCitySlug(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
-              >
-                {PILOT_CITIES.map((city) => (
-                  <option key={city.slug} value={city.slug}>
-                    {city.name}
+              <Label htmlFor="k-sehir">Okuduğun ya da okuyacağın şehir</Label>
+              <NativeSelect id="k-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
+                {WRITABLE_CITIES.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
-
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                E-posta
-              </label>
-              <input
+              <Label htmlFor="k-eposta">E-posta</Label>
+              <Input
+                id="k-eposta"
                 type="email"
-                required
+                autoComplete="email"
+                inputMode="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ogrenci@universite.edu.tr"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+                aria-invalid={invalid("email")}
+                aria-describedby={describedBy("email", "k-eposta-ipucu")}
               />
+              <FieldHint id="k-eposta-ipucu">
+                Üniversite adresini (.edu.tr) kullanmanı öneririz. Bu adresle doğrulama işareti
+                henüz verilmiyor.
+              </FieldHint>
             </div>
-
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Şifre
-              </label>
-              <input
+              <Label htmlFor="k-sifre">Şifre</Label>
+              <Input
+                id="k-sifre"
                 type="password"
-                required
-                minLength={6}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="En az 6 karakter"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+                aria-invalid={invalid("password")}
+                aria-describedby={describedBy("password", "k-sifre-ipucu")}
               />
+              <FieldHint id="k-sifre-ipucu">En az {MIN_PASSWORD} karakter.</FieldHint>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              Kayıt olarak{" "}
+            <p className="text-sm leading-relaxed text-ink-2">
+              Hesap açarak{" "}
               <Link href="/yasal/kullanim-kosullari" className="underline">
-                Kullanım Koşulları
-              </Link>
-              ,{" "}
-              <Link href="/yasal/gizlilik-politikasi" className="underline">
-                Gizlilik Politikası
+                kullanım koşullarını
               </Link>{" "}
-              ve{" "}
+              kabul etmiş olursun. Verilerini nasıl işlediğimiz{" "}
               <Link href="/yasal/kvkk" className="underline">
-                KVKK Aydınlatma Metni
+                KVKK aydınlatma metninde
               </Link>
-              &apos;ni kabul etmiş sayılırsın.
+              .
             </p>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-            >
-              {loading ? "Oluşturuluyor..." : "Hesap Oluştur"}
-            </button>
+            <Button type="submit" disabled={loading} className="w-full">
+              {loading ? "Hesap açılıyor…" : "Hesap aç"}
+            </Button>
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-slate-500">
+        <p className="mt-8 border-t border-line pt-5 text-[15px] text-ink-2">
           Zaten hesabın var mı?{" "}
-          <Link href="/giris" className="font-semibold text-slate-900 hover:underline">
-            Giriş Yap
+          <Link href="/giris" className="text-accent underline">
+            Giriş yap
           </Link>
         </p>
       </div>
