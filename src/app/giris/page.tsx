@@ -54,9 +54,10 @@ export default function GirisPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-20">
-      <div className="max-w-sm">
-        <h1 className="text-3xl font-bold text-ink">Giriş yap</h1>
+    <div className="border-b border-line bg-paper-2">
+      <div className="shell flex justify-center py-10 sm:py-16 lg:py-20">
+      <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-5 sm:p-8">
+        <h1 className="text-2xl text-ink">Giriş yap</h1>
         <p className="mt-2 text-ink-2">ÜniAlo hesabınla devam et.</p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
@@ -106,13 +107,14 @@ export default function GirisPage() {
           </Button>
         </form>
 
-        <p className="mt-8 border-t border-line pt-5 text-[15px] text-ink-2">
+        <p className="mt-8 border-t border-line pt-5 text-sm text-ink-2">
           Hesabın yok mu?{" "}
           <Link href="/kayit" className="text-accent underline">
             Hesap aç
           </Link>
         </p>
       </div>
+    </div>
     </div>
   );
 }

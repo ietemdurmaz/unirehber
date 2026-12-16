@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageIntro } from "@/app/_ui/PageIntro";
+import { PageIntro, Section } from "@/app/_ui/PageIntro";
 import { PublisherApplicationForm } from "@/components/PublisherApplicationForm";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Ev sahipleri ve apartlar",
@@ -27,84 +28,79 @@ const RULES = [
 
 export default function EvSahipleriPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-      <PageIntro title="Ev sahipleri ve apartlar">
+    <>
+      <PageIntro
+        title="Ev sahipleri ve apartlar"
+        actions={
+          <Link href="#basvuru" className={buttonVariants()}>
+            Başvuru yap
+          </Link>
+        }
+      >
         Öğrencilere kampüse yakın evinizi, odanızı ya da apartınızı doğrudan duyurun. İlan vermek
         için önce başvuru yaparsınız; ekibimiz inceleyip hesabınızı açar.
       </PageIntro>
 
-      <section id="ucretler" aria-labelledby="ucret-baslik" className="scroll-mt-24 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <h2 id="ucret-baslik" className="text-2xl font-bold text-ink">
-              Ücretler
-            </h2>
-            <p className="mt-2 leading-relaxed text-ink-2">
-              Tutarlar henüz kesinleşmedi. Kesinleşince bu tabloda yazacak. Öğrenciler için ilanlara
-              bakmak ücretsiz.
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[32rem] border-collapse text-left text-[15px]">
-              <caption className="sr-only">Ev sahibi ve apart ücretleri</caption>
-              <thead>
-                <tr className="border-b border-ink text-sm text-ink-2">
-                  <th scope="col" className="py-2 pr-4 font-medium">Kalem</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Ev sahibi</th>
-                  <th scope="col" className="py-2 font-medium">Apart ve yurt</th>
+      <Section
+        id="ucretler"
+        title="Ücretler"
+        intro="Tutarlar henüz kesinleşmedi. Kesinleşince bu tabloda yazacak. Öğrenciler için ilanlara bakmak ücretsiz."
+      >
+        <div className="overflow-x-auto rounded-lg border border-line">
+          <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
+            <caption className="sr-only">Ev sahibi ve apart ücretleri</caption>
+            <thead>
+              <tr className="border-b border-line bg-paper-2 text-[13px] text-ink-2">
+                <th scope="col" className="px-4 py-2.5 font-medium">Kalem</th>
+                <th scope="col" className="px-4 py-2.5 font-medium">Ev sahibi</th>
+                <th scope="col" className="px-4 py-2.5 font-medium">Apart ve yurt</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {FEES.map(([item, owner, apart]) => (
+                <tr key={item}>
+                  <th scope="row" className="px-4 py-3 font-medium text-ink">{item}</th>
+                  <td className="px-4 py-3 font-mono text-[13px] text-ink-2">{owner}</td>
+                  <td className="px-4 py-3 font-mono text-[13px] text-ink-2">{apart}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {FEES.map(([item, owner, apart]) => (
-                  <tr key={item} className="border-b border-line">
-                    <th scope="row" className="py-3 pr-4 font-medium text-ink">{item}</th>
-                    <td className="py-3 pr-4 tabular-nums text-ink-2">{owner}</td>
-                    <td className="py-3 tabular-nums text-ink-2">{apart}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </section>
+      </Section>
 
-      <section aria-labelledby="kural-baslik" className="mt-16 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <h2 id="kural-baslik" className="text-2xl font-bold text-ink">
-              Yayın kuralları
-            </h2>
-            <p className="mt-2 leading-relaxed text-ink-2">
-              Tam metin:{" "}
-              <Link href="/yasal/ilan-kurallari" className="text-accent underline">
-                İlan kuralları
-              </Link>
-            </p>
-          </div>
-          <ul className="border-t border-line">
-            {RULES.map((rule) => (
-              <li key={rule} className="border-b border-line py-3 leading-relaxed text-ink">
-                {rule}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <Section
+        id="kurallar"
+        title="Yayın kuralları"
+        muted
+        intro={
+          <>
+            Tam metin:{" "}
+            <Link href="/yasal/ilan-kurallari" className="text-accent underline hover:text-accent-hover">
+              İlan kuralları
+            </Link>
+          </>
+        }
+      >
+        <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+          {RULES.map((rule) => (
+            <li key={rule} className="flex gap-3 px-4 py-3.5 leading-relaxed text-ink">
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-1 h-4 w-4 shrink-0 text-ink-3" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="m3.5 8.5 3 3 6-7" />
+              </svg>
+              {rule}
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-      <section id="basvuru" aria-labelledby="basvuru-baslik" className="mt-16 scroll-mt-24 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <h2 id="basvuru-baslik" className="text-2xl font-bold text-ink">
-              Başvuru
-            </h2>
-            <p className="mt-2 leading-relaxed text-ink-2">
-              Bilgilerinizi yalnızca başvuruyu incelemek için kullanırız. Ekibimiz gerekirse sizi
-              telefonla arar.
-            </p>
-          </div>
-          <PublisherApplicationForm />
-        </div>
-      </section>
-    </div>
+      <Section
+        id="basvuru"
+        title="Başvuru"
+        intro="Bilgilerinizi yalnızca başvuruyu incelemek için kullanırız. Ekibimiz gerekirse sizi telefonla arar."
+      >
+        <PublisherApplicationForm />
+      </Section>
+    </>
   );
 }

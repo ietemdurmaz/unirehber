@@ -1,20 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/data/site";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin", "latin-ext"],
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin", "latin-ext"],
-  weight: ["600", "700"],
 });
 
 const DEFAULT_TITLE = "ÜniAlo: kampüsüne yakın ev, oda ve ev arkadaşı";
@@ -32,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf9f6",
+  themeColor: "#ffffff",
   colorScheme: "light",
 };
 
@@ -42,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" className={`${inter.variable} ${jakarta.variable} h-full antialiased`}>
+    <html lang="tr" className={`${geist.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <a
           href="#icerik"
@@ -53,7 +52,12 @@ export default function RootLayout({
         <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
           <Navbar />
         </Suspense>
-        <main id="icerik" tabIndex={-1} className="flex-1 focus:outline-none">
+        <main id="icerik" tabIndex={-1} className="relative flex-1 focus:outline-none">
+          {/* Page rails run the full height of short pages too; bands draw the same lines on top. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-full max-w-6xl -translate-x-1/2 border-x border-line lg:block"
+          />
           {children}
         </main>
         <Footer />

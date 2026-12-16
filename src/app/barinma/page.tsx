@@ -20,13 +20,15 @@ async function Content({ searchParams }: Props) {
 
 export default function BarinmaPage({ searchParams }: Props) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+    <>
       <PageIntro title="Ev, oda ve yurt">
         Kampüse yakın daire, oda, ev arkadaşı ve yurt ilanları.
       </PageIntro>
-      <Suspense fallback={<ListingsFallback />}>
-        <Content searchParams={searchParams} />
-      </Suspense>
-    </div>
+      <div className="shell">
+        <Suspense fallback={<div className="py-8"><ListingsFallback /></div>}>
+          <Content searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </>
   );
 }

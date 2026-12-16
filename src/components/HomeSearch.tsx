@@ -3,14 +3,34 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FieldHint, Label, NativeSelect } from "@/components/ui/input";
+import { Select, type SelectOption } from "@/components/ui/select";
 import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 
-const TYPES = [
+const TYPES: SelectOption[] = [
   { value: "daire", label: "Daire" },
   { value: "oda", label: "Oda" },
   { value: "ev-arkadasi", label: "Ev arkadaşı" },
 ];
+
+const CITY_OPTIONS: SelectOption[] = [
+  { value: "all", label: "Bütün şehirler" },
+  ...PILOT_CITIES.map((c) => ({ value: c.slug, label: c.name })),
+];
+
+// The whole segment is the hit area; the ring is drawn on the segment so it is not clipped.
+const segmentTrigger =
+  "h-7 rounded-none border-0 bg-transparent px-0 text-[15px] font-medium hover:border-0 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent";
+
+function Segment({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="relative min-w-0 px-4 pb-2.5 pt-2 transition-colors duration-150 hover:bg-paper-2">
+      <label htmlFor={id} className="block text-xs text-ink-2">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
 
 export function HomeSearch() {
   const router = useRouter();
@@ -28,59 +48,47 @@ export function HomeSearch() {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      aria-label="İlan ara"
-      className="grid gap-3 border-t border-ink pt-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
-    >
-      <div>
-        <Label htmlFor="ara-sehir">Şehir</Label>
-        <NativeSelect
-          id="ara-sehir"
-          value={city}
-          onChange={(e) => {
-            setCity(e.target.value);
-            setUniversity("all");
-          }}
-        >
-          <option value="all">Bütün şehirler</option>
-          {PILOT_CITIES.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </NativeSelect>
+    <form onSubmit={handleSubmit} aria-label="İlan ara">
+      <div className="grid divide-y divide-line overflow-hidden rounded-lg border border-line-strong bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,0.9fr)_auto] md:divide-x md:divide-y-0">
+        <Segment id="ara-sehir" label="Şehir">
+          <Select
+            id="ara-sehir"
+            value={city}
+            onValueChange={(v) => {
+              setCity(v);
+              setUniversity("all");
+            }}
+            options={CITY_OPTIONS}
+            className={segmentTrigger}
+          />
+        </Segment>
+        <Segment id="ara-kampus" label="Kampüs">
+          <Select
+            id="ara-kampus"
+            value={university}
+            onValueChange={setUniversity}
+            options={[
+              { value: "all", label: "Bütün kampüsler" },
+              ...universities.map((u) => ({ value: u.slug, label: u.name })),
+            ]}
+            aria-describedby={hint ? "ara-kampus-ipucu" : undefined}
+            className={segmentTrigger}
+          />
+        </Segment>
+        <Segment id="ara-tip" label="Tür">
+          <Select id="ara-tip" value={type} onValueChange={setType} options={TYPES} className={segmentTrigger} />
+        </Segment>
+        <div className="p-2">
+          <Button type="submit" size="lg" className="w-full md:h-full">
+            İlanları göster
+          </Button>
+        </div>
       </div>
-      <div>
-        <Label htmlFor="ara-kampus">Kampüs</Label>
-        <NativeSelect
-          id="ara-kampus"
-          value={university}
-          onChange={(e) => setUniversity(e.target.value)}
-          aria-describedby={hint ? "ara-kampus-ipucu" : undefined}
-        >
-          <option value="all">Bütün kampüsler</option>
-          {universities.map((u) => (
-            <option key={u.slug} value={u.slug}>
-              {u.name}
-            </option>
-          ))}
-        </NativeSelect>
-        {hint && <FieldHint id="ara-kampus-ipucu">{hint}</FieldHint>}
-      </div>
-      <div>
-        <Label htmlFor="ara-tip">Tür</Label>
-        <NativeSelect id="ara-tip" value={type} onChange={(e) => setType(e.target.value)}>
-          {TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      <Button type="submit" className="sm:self-end">
-        İlanları göster
-      </Button>
+      {hint && (
+        <p id="ara-kampus-ipucu" className="mt-2 text-[13px] text-ink-2">
+          {hint}
+        </p>
+      )}
     </form>
   );
 }
