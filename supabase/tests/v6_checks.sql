@@ -140,10 +140,27 @@ select pg_temp.expect_true((select count(*) from public.contact_messages) = 4, '
 
 reset role;
 -- genel sınır: 10 dakikada 30 mesaj
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
 insert into public.contact_messages (name, email, topic, message)
-select 'Toplu', 'toplu' || g || '@ornek.com', 'soru', 'Toplu deneme mesajı.' from generate_series(1, 26) g;
+select 'Toplu', 'toplu' || g || '@ornek.com', 'soru', 'Toplu deneme mesajı.' from generate_series(1, 27) g; -- 3 anonim mesajla birlikte 30
 select pg_temp.expect_fail(
   $q$select public.submit_contact_message('Yeni', 'yeni@ornek.com', 'soru', 'Sınırı aşan mesaj.')$q$,
   'sistem genelinde 10 dakikada 30 mesaj sınırı');
+
+-- anonim sel giriş yapmış kullanıcıyı engellemez; ekip mesaj metnini değiştiremez
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000006a3","role":"authenticated"}', true);
+select pg_temp.expect_true(
+  public.submit_contact_message('Gmail', 'kisi@gmail.com', 'soru', 'Anonim sınır doluyken mesaj.') is not null,
+  'anonim sınır doluyken giriş yapmış kullanıcı gönderebilir');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000006a5","role":"authenticated"}', true);
+select pg_temp.expect_fail(
+  $q$update public.contact_messages set message = 'değiştirildi' where true$q$,
+  'ekip mesaj metnini değiştiremez');
+update public.contact_messages set status = 'done' where true;
+select pg_temp.expect_true(
+  (select count(*) > 0 and bool_and(status = 'done') from public.contact_messages),
+  'ekip mesaj durumunu değiştirebilir');
+reset role;
 
 rollback;

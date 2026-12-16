@@ -12,7 +12,7 @@ import { Listing } from "@/types/listing";
 const CHECKS = [
   {
     title: "Öğrenci e-postası kontrolü",
-    body: "Hesap sahibi üniversitenin .edu.tr adresini onaylarsa ilanında “.edu.tr doğrulamalı” yazar. İşareti sistem verir; kimse elle ekleyemez. İşaret yalnızca e-posta adresini gösterir, kimliği değil.",
+    body: "Hesap sahibi üniversitenin .edu.tr adresini onaylarsa ilanında “.edu.tr doğrulamalı” yazar. İşareti sistem verir; ne sen ne ilan sahibi elle ekleyebilir. İşaret yalnızca e-posta adresini gösterir, kimliği değil.",
   },
   {
     title: "İlan ve adres teyidi",

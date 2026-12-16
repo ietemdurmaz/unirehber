@@ -111,9 +111,11 @@ export function filterListings<T extends FilterableListing>(
   return out;
 }
 
-/** Whole minutes 1-180 from a query param, or null. */
+export const TRAVEL_OPTIONS = [10, 15, 20, 30] as const;
+
+/** One of TRAVEL_OPTIONS from a query param, else null, so the select always shows the active filter. */
 export function parseMaxTravel(raw: unknown): number | null {
   if (typeof raw !== "string") return null;
   const value = Number(raw);
-  return Number.isInteger(value) && value >= 1 && value <= 180 ? value : null;
+  return (TRAVEL_OPTIONS as readonly number[]).includes(value) ? value : null;
 }

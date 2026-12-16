@@ -14,6 +14,7 @@ import {
   filterListings,
   parseBudget,
   parseMaxTravel,
+  TRAVEL_OPTIONS,
   parseTypeFilter,
   type ListingFilters,
   type ListingType,
@@ -49,7 +50,7 @@ export interface ExplorerParams {
 
 type FurnishedFilter = ListingFilters["furnished"];
 type RoommateFilter = ListingFilters["roommate"];
-const TRAVEL_OPTIONS = [10, 15, 20, 30];
+
 
 export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: ExplorerParams }) {
   const [allListings, setAllListings] = useState<Listing[]>([]);

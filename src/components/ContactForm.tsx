@@ -8,7 +8,8 @@ import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, validateContactForm } from "@/lib/validation";
 
-type Status = { tone: "error" | "success"; text: string } | null;
+type Field = "name" | "email" | "topic" | "message";
+type Status = { tone: "error" | "success"; text: string; field?: Field } | null;
 
 export function ContactForm() {
   const [name, setName] = useState("");
@@ -18,6 +19,9 @@ export function ContactForm() {
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const statusRef = useRef<HTMLDivElement>(null);
+
+  const invalid = (f: Field) =>
+    status?.field === f ? { "aria-invalid": true, "aria-describedby": "c-durum" } : {};
 
   const show = (next: Status) => {
     setStatus(next);
@@ -29,7 +33,7 @@ export function ContactForm() {
     e.preventDefault();
     if (sending) return;
     const validated = validateContactForm({ name, email, topic, message });
-    if (!validated.ok) return show({ tone: "error", text: validated.error });
+    if (!validated.ok) return show({ tone: "error", text: validated.error, field: validated.field });
 
     setSending(true);
     setStatus(null);
@@ -61,9 +65,9 @@ export function ContactForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-describedby="form-baslik" className="mt-6">
+    <form onSubmit={handleSubmit} noValidate aria-labelledby="form-baslik" className="mt-6">
       {status && (
-        <Alert tone={status.tone} ref={statusRef} tabIndex={-1} className="mb-5">
+        <Alert id="c-durum" tone={status.tone} ref={statusRef} tabIndex={-1} className="mb-5">
           {status.text}
         </Alert>
       )}
@@ -71,7 +75,7 @@ export function ContactForm() {
         <div>
           <Label htmlFor="c-ad">Adın</Label>
           <Input
-            id="c-ad"
+            id="c-ad" {...invalid("name")}
             autoComplete="name"
             required
             maxLength={LIMITS.name}
@@ -82,7 +86,7 @@ export function ContactForm() {
         <div>
           <Label htmlFor="c-eposta">E-posta adresin</Label>
           <Input
-            id="c-eposta"
+            id="c-eposta" {...invalid("email")}
             type="email"
             autoComplete="email"
             required
@@ -93,7 +97,7 @@ export function ContactForm() {
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="c-konu">Konu</Label>
-          <NativeSelect id="c-konu" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <NativeSelect id="c-konu" {...invalid("topic")} value={topic} onChange={(e) => setTopic(e.target.value)}>
             <option value="soru">Soru ya da öneri</option>
             <option value="ev-sahibi">Ev sahibi ve apart iş birliği</option>
             <option value="kvkk">KVKK talebi</option>
@@ -109,7 +113,8 @@ export function ContactForm() {
             maxLength={LIMITS.contactMessage}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            aria-describedby="c-mesaj-ipucu"
+            aria-invalid={status?.field === "message" || undefined}
+            aria-describedby={status?.field === "message" ? "c-durum c-mesaj-ipucu" : "c-mesaj-ipucu"}
           />
           <p id="c-mesaj-ipucu" className="mt-1.5 text-sm text-ink-2">
             En az 10 karakter.{" "}

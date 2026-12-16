@@ -678,12 +678,17 @@ create table if not exists public.contact_messages (
 create index if not exists contact_messages_created_at_idx on public.contact_messages (created_at desc);
 create index if not exists contact_messages_email_created_at_idx
   on public.contact_messages (lower(email), created_at desc);
-create index if not exists contact_messages_user_id_idx on public.contact_messages (user_id);
+drop index if exists public.contact_messages_user_id_idx;
+create index if not exists contact_messages_user_id_created_at_idx
+  on public.contact_messages (user_id, created_at desc);
 
 alter table public.contact_messages enable row level security;
 
 -- Doğrudan yazma yok: tek giriş noktası aşağıdaki RPC.
 revoke insert on public.contact_messages from anon, authenticated;
+-- Ekip yalnızca durumu değiştirebilir; mesajın kendisi (KVKK kaydı) değiştirilemez.
+revoke update on public.contact_messages from anon, authenticated;
+grant update (status) on public.contact_messages to authenticated;
 
 drop policy if exists "contact_messages_staff_read" on public.contact_messages;
 create policy "contact_messages_staff_read" on public.contact_messages
@@ -711,22 +716,33 @@ set search_path = ''
 as $$
 declare
   v_email text := lower(btrim(coalesce(p_email, '')));
+  v_uid uuid := (select auth.uid());
   v_id uuid;
 begin
   -- Sınır kontrolleri yarışmasın diye mesaj yazımları sıraya girer (düşük hacimli tablo).
   perform pg_advisory_xact_lock(hashtext('public.contact_messages'));
 
-  if (select count(*) from public.contact_messages
-      where created_at > now() - interval '10 minutes') >= 30 then
-    raise exception 'Şu an çok fazla mesaj geliyor, biraz sonra tekrar dene' using errcode = 'P0001';
-  end if;
-  if (select count(*) from public.contact_messages
-      where lower(email) = v_email and created_at > now() - interval '1 hour') >= 3 then
-    raise exception 'Bu adresten son bir saatte çok mesaj geldi' using errcode = 'P0001';
+  if v_uid is not null then
+    -- Giriş yapmış kullanıcı: hesap başına sınır; anonim sel bu kullanıcıları engelleyemez.
+    if (select count(*) from public.contact_messages
+        where user_id = v_uid and created_at > now() - interval '1 hour') >= 5 then
+      raise exception 'Son bir saatte çok mesaj gönderdin, biraz sonra tekrar dene' using errcode = 'P0001';
+    end if;
+  else
+    -- Anonim: e-posta doğrulanmadığı için adres başına ve anonim mesajların toplamına sınır.
+    -- shortcut: IP sınırı ve bot kontrolü yok; spam artarsa formu IP limitli bir sunucu rotasına taşı.
+    if (select count(*) from public.contact_messages
+        where user_id is null and created_at > now() - interval '10 minutes') >= 30 then
+      raise exception 'Şu an çok fazla mesaj geliyor. Giriş yaparak gönderebilir ya da biraz sonra tekrar deneyebilirsin' using errcode = 'P0001';
+    end if;
+    if (select count(*) from public.contact_messages
+        where lower(email) = v_email and user_id is null and created_at > now() - interval '1 hour') >= 3 then
+      raise exception 'Bu adresten son bir saatte çok mesaj geldi' using errcode = 'P0001';
+    end if;
   end if;
 
   insert into public.contact_messages (user_id, name, email, topic, message)
-  values ((select auth.uid()), btrim(coalesce(p_name, '')), v_email, p_topic, btrim(coalesce(p_message, '')))
+  values (v_uid, btrim(coalesce(p_name, '')), v_email, p_topic, btrim(coalesce(p_message, '')))
   returning id into v_id;
   return v_id;
 end;

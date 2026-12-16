@@ -87,5 +87,6 @@ test("travel, furniture and roommate filters skip listings that do not state the
   assert.equal(filterListings(items, { ...all, roommate: "erkek" }, housing).length, 2);
   assert.equal(parseMaxTravel("15"), 15);
   assert.equal(parseMaxTravel("0"), null);
+  assert.equal(parseMaxTravel("25"), null);
   assert.equal(parseMaxTravel(["15"]), null);
 });

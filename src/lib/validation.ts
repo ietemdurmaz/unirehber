@@ -244,21 +244,21 @@ export function validateContactForm(input: {
   email: string;
   topic: string;
   message: string;
-}): Result<ContactFormValue> {
+}): Result<ContactFormValue> & { field?: "name" | "email" | "topic" | "message" } {
   const name = input.name.trim();
   if (name.length < 2 || name.length > LIMITS.name) {
-    return { ok: false, error: `Adın 2 ile ${LIMITS.name} karakter arasında olmalı.` };
+    return { ok: false, field: "name", error: `Adın 2 ile ${LIMITS.name} karakter arasında olmalı.` };
   }
   const email = input.email.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, error: "Geçerli bir e-posta adresi yaz." };
+    return { ok: false, field: "email", error: "Geçerli bir e-posta adresi yaz." };
   }
   if (!(CONTACT_TOPICS as readonly string[]).includes(input.topic)) {
-    return { ok: false, error: "Bir konu seç." };
+    return { ok: false, field: "topic", error: "Bir konu seç." };
   }
   const message = input.message.trim();
   if (message.length < 10 || message.length > LIMITS.contactMessage) {
-    return { ok: false, error: `Mesajın 10 ile ${LIMITS.contactMessage} karakter arasında olmalı.` };
+    return { ok: false, field: "message", error: `Mesajın 10 ile ${LIMITS.contactMessage} karakter arasında olmalı.` };
   }
   return { ok: true, value: { name, email, topic: input.topic as ContactTopic, message } };
 }
