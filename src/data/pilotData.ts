@@ -99,7 +99,8 @@ export function universityLabel(u: { name: string; campuses: string[] }): string
 
 /** Campus names for a hint under a select; options show only the short university name. */
 export function campusHint(u: { campuses: string[] } | null | undefined): string {
-  return u?.campuses.length ? `Yerleşke: ${u.campuses.join(", ")}` : "";
+  if (!u?.campuses.length) return "";
+  return `${u.campuses.length > 1 ? "Yerleşkeler" : "Yerleşke"}: ${u.campuses.join(", ")}`;
 }
 
 export function formatPrice(price: number, unit: Listing["priceUnit"]): string {

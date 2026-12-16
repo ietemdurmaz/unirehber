@@ -84,11 +84,12 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   const universities = useMemo(
     () =>
       PILOT_CITIES.filter((c) => city === "all" || c.slug === city).flatMap((c) =>
-        c.universities.map((u) => ({ ...u, cityName: c.name }))
+        c.universities
       ),
     [city]
   );
   const selectedUniversity = universities.find((u) => u.slug === universitySlug) ?? null;
+  const campusHintText = campusHint(selectedUniversity);
   const maxPrice = mode === "part-time" ? null : parseBudget(budget);
 
   const results = useMemo(
@@ -145,7 +146,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             id="f-kampus"
             value={selectedUniversity ? universitySlug : "all"}
             onChange={(e) => setUniversitySlug(e.target.value)}
-            aria-describedby={campusHint(selectedUniversity) ? "f-kampus-ipucu" : undefined}
+            aria-describedby={campusHintText ? "f-kampus-ipucu" : undefined}
           >
             <option value="all">Bütün kampüsler</option>
             {city === "all"
@@ -164,9 +165,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
                   </option>
                 ))}
           </NativeSelect>
-          {campusHint(selectedUniversity) && (
-            <FieldHint id="f-kampus-ipucu">{campusHint(selectedUniversity)}</FieldHint>
-          )}
+          {campusHintText && <FieldHint id="f-kampus-ipucu">{campusHintText}</FieldHint>}
         </div>
 
         {TYPES_BY_MODE[mode].length > 0 && (

@@ -82,6 +82,7 @@ export default function IlanEklePage() {
   }, [error]);
 
   const selectedCity = WRITABLE_CITIES.find((c) => c.slug === citySlug) ?? WRITABLE_CITIES[0];
+  const campusHintText = campusHint(selectedCity?.universities.find((u) => u.name === university));
 
   const handleCategoryChange = (val: Category) => {
     setCategory(val);
@@ -308,7 +309,7 @@ export default function IlanEklePage() {
               id="i-kampus"
               value={university}
               onChange={(e) => setUniversity(e.target.value)}
-              aria-describedby="i-kampus-ipucu"
+              aria-describedby={campusHintText ? "i-kampus-ipucu" : undefined}
             >
               {selectedCity?.universities.map((u) => (
                 <option key={u.slug} value={u.name}>
@@ -316,9 +317,7 @@ export default function IlanEklePage() {
                 </option>
               ))}
             </NativeSelect>
-            <FieldHint id="i-kampus-ipucu">
-              {campusHint(selectedCity?.universities.find((u) => u.name === university))}
-            </FieldHint>
+            {campusHintText && <FieldHint id="i-kampus-ipucu">{campusHintText}</FieldHint>}
           </div>
           <div>
             <Label htmlFor="i-mahalle">Mahalle</Label>
