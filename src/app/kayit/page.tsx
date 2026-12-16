@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
-import { WRITABLE_CITIES } from "@/data/pilotData";
+import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 
@@ -18,7 +18,7 @@ export default function KayitPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [citySlug, setCitySlug] = useState<string>(WRITABLE_CITIES[0]?.slug ?? "");
+  const [citySlug, setCitySlug] = useState<string>(PILOT_CITIES[0]?.slug ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<{ field: Field; text: string } | null>(null);
@@ -41,7 +41,7 @@ export default function KayitPage() {
     if (password.length < MIN_PASSWORD) {
       return fail("password", `Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
     }
-    if (!WRITABLE_CITIES.some((c) => c.slug === citySlug)) return fail(null, "Listeden bir şehir seç.");
+    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) return fail(null, "Listeden bir şehir seç.");
 
     setLoading(true);
     try {
@@ -137,7 +137,7 @@ export default function KayitPage() {
             <div>
               <Label htmlFor="k-sehir">Okuduğun ya da okuyacağın şehir</Label>
               <NativeSelect id="k-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
-                {WRITABLE_CITIES.map((c) => (
+                {PILOT_CITIES.map((c) => (
                   <option key={c.slug} value={c.slug}>
                     {c.name}
                   </option>
@@ -157,8 +157,8 @@ export default function KayitPage() {
                 aria-describedby={describedBy("email", "k-eposta-ipucu")}
               />
               <FieldHint id="k-eposta-ipucu">
-                Üniversite adresini (.edu.tr) kullanmanı öneririz. Bu adresle doğrulama işareti
-                henüz verilmiyor.
+                Üniversite adresini (.edu.tr) yazarsan, onayladığında hesabına “.edu.tr doğrulamalı”
+                işareti eklenir.
               </FieldHint>
             </div>
             <div>

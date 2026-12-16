@@ -1,4 +1,4 @@
--- UniRehber RLS / güvenlik kontrolleri (pgTAP gerekmez).
+-- ÜniAlo RLS / güvenlik kontrolleri (pgTAP gerekmez).
 -- Supabase SQL Editor'de veya psql ile (postgres / süper kullanıcı olarak) çalıştırın.
 -- Her şey tek transaction içinde ve sonda ROLLBACK edilir: veritabanında iz bırakmaz.
 -- Başarılı kontroller NOTICE "OK ..." basar; ilk başarısız kontrol "FAIL ..." hatasıyla durur.

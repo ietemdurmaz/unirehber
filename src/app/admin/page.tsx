@@ -58,6 +58,23 @@ interface ReportRow {
   created_at: string;
 }
 
+interface MessageRow {
+  id: string;
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+  status: "new" | "done";
+  created_at: string;
+}
+
+const TOPIC_LABEL: Record<string, string> = {
+  soru: "Soru ya da öneri",
+  "ev-sahibi": "Ev sahibi iş birliği",
+  kvkk: "KVKK talebi",
+  hata: "Sitede hata",
+};
+
 interface CityRow {
   slug: string;
   name: string;
@@ -73,7 +90,7 @@ type MutationResult = PromiseLike<{ data: unknown[] | null; error: unknown }>;
 
 const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "student"];
 
-type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "cities";
+type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "messages" | "cities";
 
 const LISTING_STATUS: Record<AdminListingRow["status"], string> = {
   pending: "Onay bekliyor",
@@ -115,6 +132,7 @@ export default function AdminPage() {
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [messages, setMessages] = useState<MessageRow[]>([]);
   const [cities, setCities] = useState<CityRow[]>([]);
   const [newCityName, setNewCityName] = useState("");
   const [newCityPlate, setNewCityPlate] = useState("");
@@ -186,6 +204,11 @@ export default function AdminPage() {
             .order("created_at", { ascending: false })
             .limit(ADMIN_LIST_LIMIT),
           supabase
+            .from("contact_messages")
+            .select("id, name, email, topic, message, status, created_at")
+            .order("created_at", { ascending: false })
+            .limit(ADMIN_LIST_LIMIT),
+          supabase
             .from("cities")
             .select("slug, name, plate_code, is_active")
             .order("plate_code", { ascending: true })
@@ -197,6 +220,7 @@ export default function AdminPage() {
           { data: allApps },
           { data: allReviews },
           { data: allReports },
+          { data: allMessages },
           { data: allCities },
         ] = results;
 
@@ -206,6 +230,7 @@ export default function AdminPage() {
         if (allApps) setApplications(allApps as ApplicationRow[]);
         if (allReviews) setReviews(allReviews as ReviewRow[]);
         if (allReports) setReports(allReports as ReportRow[]);
+        if (allMessages) setMessages(allMessages as MessageRow[]);
         if (allCities) setCities(allCities as CityRow[]);
         if (results.some((r) => r.error)) {
           setLoadError("Bazı yönetim verileri yüklenemedi. Sayfayı yenileyip tekrar dene.");
@@ -379,6 +404,26 @@ export default function AdminPage() {
       "Şikayet kaydı silindi."
     );
 
+  const handleMessageDone = (messageId: string) =>
+    mutate(
+      () =>
+        createClient()
+          .from("contact_messages")
+          .update({ status: "done" })
+          .eq("id", messageId)
+          .select("id"),
+      () => setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: "done" } : m))),
+      "Mesaj yanıtlandı olarak işaretlendi."
+    );
+
+  const handleDeleteMessage = (messageId: string) =>
+    confirmDelete("Mesaj") &&
+    mutate(
+      () => createClient().from("contact_messages").delete().eq("id", messageId).select("id"),
+      () => setMessages((prev) => prev.filter((m) => m.id !== messageId)),
+      "Mesaj silindi."
+    );
+
   const handleToggleCity = (city: CityRow) =>
     mutate(
       () =>
@@ -470,11 +515,13 @@ export default function AdminPage() {
   const pendingApps = applications.filter((a) => a.status === "pending").length;
   const pendingListings = listings.filter((l) => l.status === "pending").length;
   const openReports = reports.filter((r) => r.status === "open").length;
+  const newMessages = messages.filter((m) => m.status === "new").length;
 
   const TABS: [AdminTab, string, number][] = [
     ["applications", "Başvurular", pendingApps],
     ["listings", "İlanlar", pendingListings],
     ["reports", "Şikayetler", openReports],
+    ["messages", "Mesajlar", newMessages],
     ["reviews", "Yorumlar", 0],
     ["users", "Kullanıcılar", 0],
     ["cities", "Şehirler", 0],
@@ -766,6 +813,42 @@ export default function AdminPage() {
                       </Button>
                     )}
                     <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteReport(rep.id)}>
+                      Sil
+                    </Button>
+                  </div>
+                </div>
+              ))}
+        </section>
+      )}
+
+      {activeTab === "messages" && (
+        <section aria-label="Mesajlar" className="mt-2">
+          {messages.length === 0
+            ? empty("Mesaj yok.")
+            : messages.map((m) => (
+                <div key={m.id} className={row}>
+                  <div className="min-w-0">
+                    <p className="text-sm text-ink-2">
+                      <span className={m.status === "new" ? "text-danger" : "text-ok"}>
+                        {m.status === "new" ? "Yeni" : "Yanıtlandı"}
+                      </span>{" "}
+                      · {new Date(m.created_at).toLocaleDateString("tr-TR")} · {TOPIC_LABEL[m.topic] ?? m.topic}
+                    </p>
+                    <p className="mt-1 text-[15px] text-ink">
+                      {m.name} ·{" "}
+                      <a href={`mailto:${encodeURIComponent(m.email)}`} className="underline">
+                        {m.email}
+                      </a>
+                    </p>
+                    <p className="mt-1 max-w-prose whitespace-pre-line text-[15px] text-ink">{m.message}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {m.status === "new" && (
+                      <Button size="sm" disabled={busy} onClick={() => handleMessageDone(m.id)}>
+                        Yanıtlandı
+                      </Button>
+                    )}
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteMessage(m.id)}>
                       Sil
                     </Button>
                   </div>

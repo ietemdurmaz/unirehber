@@ -3,7 +3,7 @@ import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/env";
 import { isUuid } from "@/lib/validation";
-import { Listing, ListingCategory, PilotCitySlug } from "@/types/listing";
+import { Listing, ListingCategory, PilotCitySlug, RoommatePreference, TravelMode } from "@/types/listing";
 
 interface DbListingRow {
   id: string;
@@ -22,13 +22,19 @@ interface DbListingRow {
   contact_name?: string;
   contact_phone?: string;
   created_at: string;
+  bills_included: boolean | null;
+  furnished: boolean | null;
+  travel_minutes: number | null;
+  travel_mode: TravelMode | null;
+  roommate_preference: RoommatePreference | null;
+  owner_edu_verified: boolean;
 }
 
 export const LISTINGS_PAGE_SIZE = 100;
 
 // Cards never show description/contact, so the list query skips those (up to 5000 chars each).
 const CARD_COLUMNS =
-  "id, title, category, sub_category, city_slug, district, university, distance_to_campus, price, price_unit, summary, created_at";
+  "id, title, category, sub_category, city_slug, district, university, distance_to_campus, price, price_unit, summary, created_at, bills_included, furnished, travel_minutes, travel_mode, roommate_preference, owner_edu_verified";
 const DETAIL_COLUMNS = `${CARD_COLUMNS}, description, features, contact_name, contact_phone`;
 
 export function mapDbRowToListing(row: DbListingRow): Listing {
@@ -51,6 +57,12 @@ export function mapDbRowToListing(row: DbListingRow): Listing {
     contactName: row.contact_name ?? "",
     contactPhone: row.contact_phone ?? "",
     postedAt: new Date(row.created_at).toLocaleDateString("tr-TR"),
+    billsIncluded: row.bills_included ?? null,
+    furnished: row.furnished ?? null,
+    travelMinutes: row.travel_minutes ?? null,
+    travelMode: row.travel_mode ?? null,
+    roommatePreference: row.roommate_preference ?? null,
+    ownerEduVerified: row.owner_edu_verified === true,
   };
 }
 

@@ -22,8 +22,6 @@ export interface PilotCity {
   plateCode: string;
   universities: University[];
   tagline: string;
-  /** False while the city has no row in the `cities` table: forms that write city_slug must skip it. */
-  inCitiesTable?: false;
 }
 
 export interface Listing {
@@ -44,4 +42,15 @@ export interface Listing {
   contactName: string;
   contactPhone: string;
   postedAt: string;
+  /** null = the publisher did not say. */
+  billsIncluded: boolean | null;
+  furnished: boolean | null;
+  travelMinutes: number | null;
+  travelMode: TravelMode | null;
+  roommatePreference: RoommatePreference | null;
+  /** Set by the database from the owner's confirmed .edu.tr e-mail; never written by the client. */
+  ownerEduVerified: boolean;
 }
+
+export type TravelMode = "yurume" | "otobus";
+export type RoommatePreference = "kadin" | "erkek" | "farketmez";

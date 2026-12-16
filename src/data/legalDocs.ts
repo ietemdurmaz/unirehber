@@ -73,7 +73,7 @@ export const LEGAL_DOCS: Record<string, LegalDoc> = {
       },
       {
         heading: "2. Hangi verileri, hangi amaçla işliyoruz?",
-        body: "Kimlik (ad soyad, kullanıcı adı), iletişim (e-posta, telefon) ve işlem güvenliği verilerini; hesap açmak, oturumu yönetmek, yayıncı başvurularını değerlendirmek, ilan güvenliğini sağlamak ve şikayetleri incelemek için işleriz.",
+        body: "Kimlik (ad soyad, kullanıcı adı), iletişim (e-posta, telefon) ve işlem güvenliği verilerini; hesap açmak, oturumu yönetmek, onaylı e-posta adresinin .edu.tr ile bitip bitmediğini işaretlemek, yayıncı başvurularını değerlendirmek, ilan güvenliğini sağlamak, şikayetleri incelemek ve iletişim formundan gelen mesajlara yanıt vermek için işleriz. İletişim formu mesajlarını [YER TUTUCU: saklama süresi] boyunca saklarız.",
       },
       {
         heading: "3. Hukuki sebep",

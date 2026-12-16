@@ -13,7 +13,10 @@ import {
   TYPE_LABELS,
   filterListings,
   parseBudget,
+  parseMaxTravel,
+  TRAVEL_OPTIONS,
   parseTypeFilter,
+  type ListingFilters,
   type ListingType,
   type SortOrder,
   type TypeFilter,
@@ -42,7 +45,12 @@ export interface ExplorerParams {
   universite?: string;
   tip?: string;
   butce?: string;
+  sure?: string;
 }
+
+type FurnishedFilter = ListingFilters["furnished"];
+type RoommateFilter = ListingFilters["roommate"];
+
 
 export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: ExplorerParams }) {
   const [allListings, setAllListings] = useState<Listing[]>([]);
@@ -58,6 +66,9 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
     TYPES_BY_MODE[mode].includes(initialType as ListingType) ? initialType : "all"
   );
   const [budget, setBudget] = useState(typeof params.butce === "string" ? params.butce : "");
+  const [maxTravel, setMaxTravel] = useState(parseMaxTravel(params.sure));
+  const [furnished, setFurnished] = useState<FurnishedFilter>("all");
+  const [roommate, setRoommate] = useState<RoommateFilter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOrder>("new");
   const [view, setView] = useState<"list" | "map">("list");
@@ -90,26 +101,40 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   );
   const selectedUniversity = universities.find((u) => u.slug === universitySlug) ?? null;
   const campusHintText = campusHint(selectedUniversity);
-  const maxPrice = mode === "part-time" ? null : parseBudget(budget);
+  const housing = mode !== "part-time";
+  const maxPrice = housing ? parseBudget(budget) : null;
+  const filters: ListingFilters = {
+    city,
+    universityName: selectedUniversity?.name ?? null,
+    type,
+    maxPrice,
+    maxTravel: housing ? maxTravel : null,
+    furnished: housing ? furnished : "all",
+    roommate: housing ? roommate : "all",
+    query,
+    sort,
+  };
 
-  const results = useMemo(
-    () =>
-      filterListings(
-        allListings,
-        { city, universityName: selectedUniversity?.name ?? null, type, maxPrice, query, sort },
-        ALLOWED[mode]
-      ),
-    [allListings, city, selectedUniversity, type, maxPrice, query, sort, mode]
-  );
+  const results = filterListings(allListings, filters, ALLOWED[mode]);
 
   const filtered =
-    city !== "all" || selectedUniversity || type !== "all" || maxPrice !== null || query.trim() !== "";
+    city !== "all" ||
+    selectedUniversity !== null ||
+    type !== "all" ||
+    maxPrice !== null ||
+    filters.maxTravel !== null ||
+    filters.furnished !== "all" ||
+    filters.roommate !== "all" ||
+    query.trim() !== "";
 
   const reset = () => {
     setCity("all");
     setUniversitySlug("all");
     setType("all");
     setBudget("");
+    setMaxTravel(null);
+    setFurnished("all");
+    setRoommate("all");
     setQuery("");
     setSort("new");
   };
@@ -210,42 +235,51 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
           />
         </div>
 
-        {mode !== "part-time" && (
-          <FieldHint className="mt-0 sm:col-span-2 lg:hidden">
-            Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
-          </FieldHint>
-        )}
-        {mode !== "part-time" && (
-          <fieldset disabled className="hidden gap-4 border-t border-line pt-4 lg:grid">
-            <legend className="sr-only">Henüz açılmayan filtreler</legend>
+        {housing && (
+          <>
             <div>
-              <Label htmlFor="f-ulasim" className="text-ink-2">
-                Kampüse en fazla
-              </Label>
-              <NativeSelect id="f-ulasim" defaultValue="">
-                <option value="">Yakında</option>
+              <Label htmlFor="f-ulasim">Kampüse en fazla</Label>
+              <NativeSelect
+                id="f-ulasim"
+                value={maxTravel ?? ""}
+                onChange={(e) => setMaxTravel(parseMaxTravel(e.target.value))}
+              >
+                <option value="">Fark etmez</option>
+                {TRAVEL_OPTIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {m} dakika
+                  </option>
+                ))}
               </NativeSelect>
             </div>
             <div>
-              <Label htmlFor="f-esya" className="text-ink-2">
-                Eşya
-              </Label>
-              <NativeSelect id="f-esya" defaultValue="">
-                <option value="">Yakında</option>
+              <Label htmlFor="f-esya">Eşya</Label>
+              <NativeSelect
+                id="f-esya"
+                value={furnished}
+                onChange={(e) => setFurnished(e.target.value as FurnishedFilter)}
+              >
+                <option value="all">Fark etmez</option>
+                <option value="evet">Eşyalı</option>
+                <option value="hayir">Eşyasız</option>
               </NativeSelect>
             </div>
             <div>
-              <Label htmlFor="f-arkadas" className="text-ink-2">
-                Ev arkadaşı tercihi
-              </Label>
-              <NativeSelect id="f-arkadas" defaultValue="">
-                <option value="">Yakında</option>
+              <Label htmlFor="f-arkadas">Ev arkadaşı tercihi</Label>
+              <NativeSelect
+                id="f-arkadas"
+                value={roommate}
+                onChange={(e) => setRoommate(e.target.value as RoommateFilter)}
+              >
+                <option value="all">Fark etmez</option>
+                <option value="kadin">Kadın</option>
+                <option value="erkek">Erkek</option>
               </NativeSelect>
             </div>
-            <FieldHint className="mt-0">
-              Bu üç filtre, ilanlara ulaşım süresi, eşya ve ev arkadaşı bilgisi eklenince açılacak.
+            <FieldHint className="mt-0 sm:col-span-2 lg:col-span-1">
+              Bu üç filtre, bilgiyi yazmayan ilanları göstermez.
             </FieldHint>
-          </fieldset>
+          </>
         )}
       </form>
 

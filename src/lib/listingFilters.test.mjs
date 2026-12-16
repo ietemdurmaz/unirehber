@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterListings, listingType, parseBudget, parseTypeFilter } from "./listingFilters.ts";
+import { filterListings, listingType, parseBudget, parseMaxTravel, parseTypeFilter } from "./listingFilters.ts";
 
 const base = {
   category: "ev-oda",
@@ -13,8 +13,21 @@ const base = {
   summary: "",
   district: "Bağbaşı",
   cityName: "Kırşehir",
+  travelMinutes: null,
+  furnished: null,
+  roommatePreference: null,
 };
-const all = { city: "all", universityName: null, type: "all", maxPrice: null, query: "", sort: "new" };
+const all = {
+  city: "all",
+  universityName: null,
+  type: "all",
+  maxPrice: null,
+  maxTravel: null,
+  furnished: "all",
+  roommate: "all",
+  query: "",
+  sort: "new",
+};
 const housing = ["ev-oda", "yurt"];
 
 test("listingType reads free-text sub categories", () => {
@@ -58,4 +71,22 @@ test("search is Turkish case-insensitive and sort does not mutate input", () => 
   const sorted = filterListings(items, { ...all, sort: "price-asc" }, housing);
   assert.equal(sorted[0].price, 3000);
   assert.equal(items[0].price, 8000);
+});
+
+test("travel, furniture and roommate filters skip listings that do not state them", () => {
+  const items = [
+    { ...base, travelMinutes: 10, furnished: true, roommatePreference: "kadin" },
+    { ...base, travelMinutes: 25, furnished: false, roommatePreference: "farketmez" },
+    { ...base, roommatePreference: "erkek" },
+  ];
+  assert.equal(filterListings(items, { ...all, maxTravel: 15 }, housing).length, 1);
+  assert.equal(filterListings(items, { ...all, maxTravel: 30 }, housing).length, 2);
+  assert.equal(filterListings(items, { ...all, furnished: "evet" }, housing).length, 1);
+  assert.equal(filterListings(items, { ...all, furnished: "hayir" }, housing).length, 1);
+  assert.equal(filterListings(items, { ...all, roommate: "kadin" }, housing).length, 2);
+  assert.equal(filterListings(items, { ...all, roommate: "erkek" }, housing).length, 2);
+  assert.equal(parseMaxTravel("15"), 15);
+  assert.equal(parseMaxTravel("0"), null);
+  assert.equal(parseMaxTravel("25"), null);
+  assert.equal(parseMaxTravel(["15"]), null);
 });
