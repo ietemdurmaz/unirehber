@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { WRITABLE_CITIES, universityLabel } from "@/data/pilotData";
+import { WRITABLE_CITIES, campusHint } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, validateListingForm } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
@@ -82,6 +82,7 @@ export default function IlanEklePage() {
   }, [error]);
 
   const selectedCity = WRITABLE_CITIES.find((c) => c.slug === citySlug) ?? WRITABLE_CITIES[0];
+  const campusHintText = campusHint(selectedCity?.universities.find((u) => u.name === university));
 
   const handleCategoryChange = (val: Category) => {
     setCategory(val);
@@ -304,13 +305,19 @@ export default function IlanEklePage() {
           </div>
           <div>
             <Label htmlFor="i-kampus">En yakın kampüs</Label>
-            <NativeSelect id="i-kampus" value={university} onChange={(e) => setUniversity(e.target.value)}>
+            <NativeSelect
+              id="i-kampus"
+              value={university}
+              onChange={(e) => setUniversity(e.target.value)}
+              aria-describedby={campusHintText ? "i-kampus-ipucu" : undefined}
+            >
               {selectedCity?.universities.map((u) => (
                 <option key={u.slug} value={u.name}>
-                  {universityLabel(u)}
+                  {u.name}
                 </option>
               ))}
             </NativeSelect>
+            {campusHintText && <FieldHint id="i-kampus-ipucu">{campusHintText}</FieldHint>}
           </div>
           <div>
             <Label htmlFor="i-mahalle">Mahalle</Label>

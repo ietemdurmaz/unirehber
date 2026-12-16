@@ -5,7 +5,7 @@ import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { Listing } from "@/types/listing";
 
 const COLS =
-  "xl:grid-cols-[5rem_minmax(0,1fr)_7rem_7rem_5.75rem_5.75rem] xl:items-center xl:gap-x-4";
+  "xl:grid-cols-[4.5rem_minmax(0,1fr)_7rem_7rem_5.75rem_5.75rem] xl:items-center xl:gap-x-3";
 
 /** Column labels for the directory list; hidden on phones where each row labels its own facts. */
 export function ListingRowHeader() {
