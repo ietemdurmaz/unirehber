@@ -157,7 +157,7 @@ export function validateListingForm(input: ListingFormInput): Result<ListingForm
       title: title.value,
       subCategory: subCategory.value,
       district: district.value,
-      distanceToCampus: distance.value || "Kampüse yakın",
+      distanceToCampus: distance.value,
       price: price.value,
       contactName: contactName.value,
       contactPhone: phone.value,

@@ -35,7 +35,7 @@ const FAQS = [
   },
   {
     q: "Hangi şehirlerdesiniz?",
-    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
+    a: "Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
   },
   {
     q: "Kapora istenirse ne yapmalıyım?",
@@ -119,8 +119,8 @@ export default function HomePage() {
                 Kampüsüne yakın ev ve ev arkadaşını doğrudan bul
               </h1>
               <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-ink-2">
-                İlanları, başvurusu incelenen ev sahipleri ve apartlar verir. Arada emlakçı yok;
-                ilan sahibiyle doğrudan konuşursun. Bakmak için üye olman gerekmez.
+                İlanları, başvurusu incelenen ev sahipleri ve apartlar verir. İlan
+                sahibini telefonla ya da WhatsApp&apos;tan doğrudan ararsın. Bakmak için üye olman gerekmez.
               </p>
             </div>
             <HomeSearch />

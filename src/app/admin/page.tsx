@@ -505,7 +505,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab(key)}
-                aria-current={activeTab === key ? "page" : undefined}
+                aria-pressed={activeTab === key}
                 className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-[15px] ${
                   activeTab === key ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink"
                 }`}

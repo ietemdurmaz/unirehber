@@ -14,7 +14,7 @@ const TYPES = [
 
 export function HomeSearch() {
   const router = useRouter();
-  const [city, setCity] = useState("kirsehir");
+  const [city, setCity] = useState("all");
   const [university, setUniversity] = useState("all");
   const [type, setType] = useState("daire");
   const universities = PILOT_CITIES.find((c) => c.slug === city)?.universities ?? [];
@@ -42,6 +42,7 @@ export function HomeSearch() {
             setUniversity("all");
           }}
         >
+          <option value="all">Bütün şehirler</option>
           {PILOT_CITIES.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}

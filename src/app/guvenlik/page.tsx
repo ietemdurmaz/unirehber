@@ -95,11 +95,11 @@ export default function GuvenlikPage() {
               sahipleri, apartlar ve yurtlar verir.
             </p>
             <p>
-              Pilot sürümdeyiz. İlk örnek şehrimiz Kırşehir; ayrıca{" "}
+              Pilot sürümdeyiz. Şu an{" "}
               {PILOT_CITIES.filter((c) => c.slug !== "kirsehir")
                 .map((c) => c.name)
                 .join(", ")}{" "}
-              şehirlerinde ilan kabul ediyoruz. Sitede örnek ya da uydurma ilan yok.
+              şehirlerinde ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Uydurma ilan yayınlamıyoruz.
             </p>
             <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-line pt-4 text-[15px]">
               <dt>Şirket</dt>

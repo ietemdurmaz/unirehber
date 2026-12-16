@@ -333,8 +333,8 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
                   Filtreleri temizle
                 </Button>
               ) : (
-                <Link href="/ev-sahipleri" className={buttonVariants({ variant: "outline" })}>
-                  Ev sahibiysen ilan ver
+                <Link href="/ev-sahipleri#basvuru" className={buttonVariants({ variant: "outline" })}>
+                  {mode === "part-time" ? "İşverensen başvur" : "Ev sahibiysen ilan ver"}
                 </Link>
               )}
             </div>

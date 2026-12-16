@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<ExplorerParams> };
 
 async function Content({ searchParams }: Props) {
-  return <ListingExplorer mode="all" params={await searchParams} />;
+  const params = await searchParams;
+  return <ListingExplorer key={JSON.stringify(params)} mode="all" params={params} />;
 }
 
 export default function KesfetPage({ searchParams }: Props) {

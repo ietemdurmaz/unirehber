@@ -285,7 +285,7 @@ export default function IlanEklePage() {
               maxLength={LIMITS.title}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Örnek: Bağbaşı Yerleşkesi'ne 10 dakika, eşyalı 2+1"
+              placeholder="Örnek: Kampüse 10 dakika yürüme, eşyalı 2+1"
             />
           </div>
         </fieldset>
@@ -319,7 +319,7 @@ export default function IlanEklePage() {
               maxLength={LIMITS.shortText}
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
-              placeholder="Örnek: Bağbaşı Mah."
+              placeholder="Örnek: Yenişehir Mah."
             />
           </div>
           <div>

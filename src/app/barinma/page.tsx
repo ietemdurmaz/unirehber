@@ -14,7 +14,8 @@ async function Content({ searchParams }: Props) {
   const { tur, ...params } = await searchParams;
   // Old links: ?tur=ev-oda limits to flats/rooms, ?tur=yurt preselects dorms.
   if (tur === "yurt" && !params.tip) params.tip = "yurt";
-  return <ListingExplorer mode={tur === "ev-oda" ? "ev-oda" : "barinma"} params={params} />;
+  const mode = tur === "ev-oda" ? "ev-oda" : "barinma";
+  return <ListingExplorer key={JSON.stringify([mode, params])} mode={mode} params={params} />;
 }
 
 export default function BarinmaPage({ searchParams }: Props) {

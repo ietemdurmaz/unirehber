@@ -55,6 +55,8 @@ export default function KayitPage() {
         const msg = signUpError.message.toLowerCase();
         if (msg.includes("already registered")) {
           fail("email", "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.");
+        } else if (msg.includes("database error")) {
+          fail("username", "Bu kullanıcı adı alınmış olabilir. Başka bir kullanıcı adı dene.");
         } else if (msg.includes("password")) {
           fail("password", "Şifre yeterince güçlü değil. Harf ve rakam karıştırarak daha uzun bir şifre seç.");
         } else {

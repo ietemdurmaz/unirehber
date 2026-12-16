@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<ExplorerParams> };
 
 async function Content({ searchParams }: Props) {
-  return <ListingExplorer mode="part-time" params={await searchParams} />;
+  const params = await searchParams;
+  return <ListingExplorer key={JSON.stringify(params)} mode="part-time" params={params} />;
 }
 
 export default function IsIlanlariPage({ searchParams }: Props) {

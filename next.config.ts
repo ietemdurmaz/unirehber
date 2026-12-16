@@ -46,8 +46,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   async redirects() {
     return [
-      { source: "/basvuru", destination: "/ev-sahipleri#basvuru", permanent: true },
-      { source: "/hakkimizda", destination: "/guvenlik#hakkimizda", permanent: true },
+      { source: "/basvuru", destination: "/ev-sahipleri#basvuru", permanent: false },
+      { source: "/hakkimizda", destination: "/guvenlik#hakkimizda", permanent: false },
     ];
   },
   async headers() {

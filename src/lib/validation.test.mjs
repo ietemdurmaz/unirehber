@@ -75,7 +75,7 @@ test("validateListingForm returns cleaned value or first error", () => {
   const ok = validateListingForm(validListing);
   assert.equal(ok.ok, true);
   assert.equal(ok.value.title, "Kampüse 5 dk 1+1");
-  assert.equal(ok.value.distanceToCampus, "Kampüse yakın");
+  assert.equal(ok.value.distanceToCampus, "");
   assert.equal(ok.value.price, 9500);
   assert.equal(ok.value.summary, "Eşyalı daire");
   assert.deepEqual(ok.value.features, []);

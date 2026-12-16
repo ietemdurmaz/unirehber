@@ -19,6 +19,7 @@ export const buttonVariants = cva(
         lg: "h-12 px-5",
       },
     },
+    compoundVariants: [{ variant: "link", class: "h-auto px-0" }],
     defaultVariants: { variant: "default", size: "default" },
   }
 );
