@@ -429,7 +429,7 @@ export default function AdminPage() {
 
   if (authState === "loading") {
     return (
-      <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-ink-2 sm:px-6">
+      <p role="status" className="shell py-16 text-ink-2">
         Yetki kontrol ediliyor…
       </p>
     );
@@ -437,9 +437,9 @@ export default function AdminPage() {
 
   if (authState === "unauthenticated" || authState === "forbidden") {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h1 className="text-3xl font-bold text-ink">Bu sayfaya erişimin yok</h1>
-        <p className="mt-3 max-w-xl text-lg text-ink-2">
+      <div className="shell py-16 lg:py-24">
+        <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight text-ink">Bu sayfaya erişimin yok</h1>
+        <p className="mt-3 max-w-xl text-base text-ink-2 sm:text-lg">
           {authState === "unauthenticated"
             ? "Yönetim paneli için yetkili bir hesapla giriş yap."
             : `Rolün (${ROLE_HIERARCHY[currentRole].label}) yönetim paneli için yeterli değil.`}
@@ -484,11 +484,11 @@ export default function AdminPage() {
   const empty = (text: string) => <p className="border-b border-line py-10 text-ink-2">{text}</p>;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+    <div className="shell pb-16 pt-10 lg:pt-14">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-ink">Yönetim</h1>
-          <p className="mt-1 text-ink-2">{ROLE_HIERARCHY[currentRole].label} olarak giriş yaptın.</p>
+          <h1 className="text-[2rem] leading-tight text-ink">Yönetim</h1>
+          <p className="mt-1 text-sm text-ink-2">{ROLE_HIERARCHY[currentRole].label} olarak giriş yaptın.</p>
         </div>
         <Link href="/ilan-ekle" className={buttonVariants({ variant: "outline" })}>
           Yeni ilan ekle
@@ -506,13 +506,13 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => setActiveTab(key)}
                 aria-pressed={activeTab === key}
-                className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-[15px] ${
-                  activeTab === key ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink"
+                className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-sm transition-colors ${
+                  activeTab === key ? "border-ink font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink"
                 }`}
               >
                 {label}
                 {badge > 0 && (
-                  <span className="rounded bg-ink px-1.5 text-xs tabular-nums text-white">
+                  <span className="min-w-5 rounded-full bg-ink px-1.5 text-center font-mono text-[11px] leading-5 text-white">
                     {badge}
                     <span className="sr-only"> bekleyen</span>
                   </span>
@@ -536,9 +536,9 @@ export default function AdminPage() {
                         {APP_STATUS[app.status]}
                       </span>
                     </p>
-                    <h3 className="mt-0.5 text-lg font-semibold text-ink">{app.organization_name}</h3>
-                    <p className="mt-1 max-w-prose whitespace-pre-line text-[15px] text-ink-2">{app.note}</p>
-                    <p className="mt-1 text-sm tabular-nums text-ink-2">Telefon: {app.phone}</p>
+                    <h3 className="mt-0.5 text-base font-medium text-ink">{app.organization_name}</h3>
+                    <p className="mt-1 max-w-prose whitespace-pre-line text-sm text-ink-2">{app.note}</p>
+                    <p className="mt-1 text-sm text-ink-2">Telefon: <span className="font-mono text-[13px]">{app.phone}</span></p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     {/* Decisions are final in the DB (pending only); a settled application can be deleted. */}
@@ -605,7 +605,7 @@ export default function AdminPage() {
                             {LISTING_STATUS[item.status]}
                           </span>
                         </p>
-                        <h3 className="mt-0.5 text-lg font-semibold text-ink">
+                        <h3 className="mt-0.5 text-base font-medium text-ink">
                           <Link href={`/ilan/${item.id}`} className="hover:underline">
                             {item.title}
                           </Link>
@@ -667,9 +667,9 @@ export default function AdminPage() {
             className="mb-4 max-w-sm"
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-left text-[15px]">
+            <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
-                <tr className="border-b border-ink text-sm text-ink-2">
+                <tr className="border-b border-line text-[13px] text-ink-2">
                   <th scope="col" className="py-2 pr-4 font-medium">Kullanıcı</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Şehir</th>
                   <th scope="col" className="py-2 font-medium">Rol</th>
@@ -697,7 +697,7 @@ export default function AdminPage() {
                           !hasMinimumRole(currentRole, "admin") ||
                           (currentRole !== "founder" && user.role === "admin")
                         }
-                        className="h-9 w-44 text-sm"
+                        className="h-8 w-44"
                       >
                         {/* Only a founder may grant founder (DB enforces it too). */}
                         {ROLE_ORDER.filter(
@@ -725,13 +725,13 @@ export default function AdminPage() {
             : reviews.map((rev) => (
                 <div key={rev.id} className={row}>
                   <div className="min-w-0">
-                    <p className="text-sm tabular-nums text-ink-2">
+                    <p className="font-mono text-xs text-ink-2">
                       Puan {rev.rating}/5 · {new Date(rev.created_at).toLocaleDateString("tr-TR")} ·{" "}
                       <Link href={`/ilan/${rev.listing_id}`} className="underline">
                         İlanı aç
                       </Link>
                     </p>
-                    <p className="mt-1 max-w-prose text-[15px] text-ink">{rev.comment}</p>
+                    <p className="mt-1 max-w-prose text-sm text-ink">{rev.comment}</p>
                   </div>
                   <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteReview(rev.id)}>
                     Yorumu sil
@@ -757,7 +757,7 @@ export default function AdminPage() {
                         İlanı aç
                       </Link>
                     </p>
-                    <p className="mt-1 max-w-prose text-[15px] text-ink">{rep.reason}</p>
+                    <p className="mt-1 max-w-prose text-sm text-ink">{rep.reason}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">
                     {rep.status === "open" && (
@@ -808,7 +808,7 @@ export default function AdminPage() {
             {cities.map((city) => (
               <li key={city.slug} className="flex items-center justify-between gap-4 border-b border-line py-3">
                 <p className="text-ink">
-                  <span className="tabular-nums text-ink-2">{city.plate_code}</span> {city.name}{" "}
+                  <span className="font-mono text-[13px] text-ink-2">{city.plate_code}</span> {city.name}{" "}
                   <span className={city.is_active ? "text-sm text-ok" : "text-sm text-ink-2"}>
                     {city.is_active ? "Aktif" : "Pasif"}
                   </span>

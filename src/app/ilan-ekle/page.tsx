@@ -166,7 +166,7 @@ export default function IlanEklePage() {
   };
 
   const shell = (children: React.ReactNode) => (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">{children}</div>
+    <div className="shell pb-16 pt-10 lg:pt-14">{children}</div>
   );
 
   if (state === "loading") {
@@ -186,8 +186,8 @@ export default function IlanEklePage() {
   if (state === "guest" || !hasMinimumRole(userRole, "publisher")) {
     return shell(
       <div className="max-w-xl">
-        <h1 className="text-3xl font-bold text-ink">İlan ver</h1>
-        <p className="mt-3 text-lg leading-relaxed text-ink-2">
+        <h1 className="text-[2rem] leading-tight text-ink">İlan ver</h1>
+        <p className="mt-3 text-base leading-relaxed text-ink-2 sm:text-lg">
           İlanı yalnızca başvurusu onaylanan ev sahipleri, apartlar ve işverenler verebilir.
           {state === "guest" ? " Önce giriş yap." : " Hesabın henüz ilan vermeye açık değil."}
         </p>
@@ -211,7 +211,7 @@ export default function IlanEklePage() {
   if (created) {
     return shell(
       <div className="max-w-xl space-y-5">
-        <h1 className="text-3xl font-bold text-ink">
+        <h1 className="text-[2rem] leading-tight text-ink">
           {created.status === "approved" ? "İlanın yayında" : "İlanın onaya gönderildi"}
         </h1>
         <Alert tone="success">
@@ -236,19 +236,19 @@ export default function IlanEklePage() {
   return shell(
     <>
       <div className="max-w-2xl">
-        <h1 className="text-3xl font-bold text-ink">Yeni ilan</h1>
-        <p className="mt-2 text-ink-2">Hesabın onaylı olduğu için ilanın kaydettiğin anda yayına girer.</p>
+        <h1 className="text-[2rem] leading-tight text-ink">Yeni ilan</h1>
+        <p className="mt-2 text-sm text-ink-2">Hesabın onaylı olduğu için ilanın kaydettiğin anda yayına girer.</p>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-8 max-w-3xl">
+      <form onSubmit={handleSubmit} noValidate className="mt-8 max-w-3xl rounded-lg border border-line">
         {error && (
-          <Alert tone="error" ref={errorRef} tabIndex={-1} className="mb-6">
+          <Alert tone="error" ref={errorRef} tabIndex={-1} className="m-5 mb-0 sm:m-6 sm:mb-0">
             {error}
           </Alert>
         )}
 
-        <fieldset className="grid gap-5 border-t border-ink pt-5 sm:grid-cols-2">
-          <legend className="float-left mb-1 w-full text-lg font-semibold text-ink sm:col-span-2">Ne veriyorsun?</legend>
+        <fieldset className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+          <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Ne veriyorsun?</legend>
           <div>
             <Label htmlFor="i-kategori">Kategori</Label>
             <NativeSelect id="i-kategori" value={category} onChange={(e) => handleCategoryChange(e.target.value as Category)}>
@@ -291,8 +291,8 @@ export default function IlanEklePage() {
           </div>
         </fieldset>
 
-        <fieldset className="mt-10 grid gap-5 border-t border-ink pt-5 sm:grid-cols-2">
-          <legend className="float-left mb-1 w-full text-lg font-semibold text-ink sm:col-span-2">Nerede?</legend>
+        <fieldset className="grid gap-5 border-t border-line p-5 sm:grid-cols-2 sm:p-6">
+          <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Nerede?</legend>
           <div>
             <Label htmlFor="i-sehir">Şehir</Label>
             <NativeSelect id="i-sehir" value={citySlug} onChange={(e) => handleCityChange(e.target.value)}>
@@ -343,8 +343,8 @@ export default function IlanEklePage() {
           </div>
         </fieldset>
 
-        <fieldset className="mt-10 grid gap-5 border-t border-ink pt-5 sm:grid-cols-2">
-          <legend className="float-left mb-1 w-full text-lg font-semibold text-ink sm:col-span-2">Ücret ve iletişim</legend>
+        <fieldset className="grid gap-5 border-t border-line p-5 sm:grid-cols-2 sm:p-6">
+          <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Ücret ve iletişim</legend>
           <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
             <div>
               <Label htmlFor="i-ucret">{isHousing ? "Kira (₺)" : "Ücret (₺)"}</Label>
@@ -407,14 +407,14 @@ export default function IlanEklePage() {
               {isHousing
                 ? "Faturaların dahil olup olmadığını, eşya durumunu, depozitoyu ve kimlerle kalınacağını yaz."
                 : "Çalışma saatlerini ve günlerini yaz."}{" "}
-              <span className="tabular-nums">
+              <span className="font-mono text-xs tabular-nums">
                 {description.length}/{LIMITS.description}
               </span>
             </FieldHint>
           </div>
         </fieldset>
 
-        <div className="mt-8 border-t border-line pt-6">
+        <div className="flex justify-end border-t border-line bg-paper-2 px-5 py-4 sm:px-6">
           <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
             {submitting ? "Kaydediliyor…" : "İlanı yayınla"}
           </Button>

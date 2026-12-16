@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageIntro } from "@/app/_ui/PageIntro";
+import { PageIntro, Section } from "@/app/_ui/PageIntro";
 import { buttonVariants } from "@/components/ui/button";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { COMPANY } from "@/data/site";
@@ -29,106 +29,94 @@ const CHECKLIST = [
 
 export default function GuvenlikPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+    <>
       <PageIntro title="Güvenlik ve hakkımızda">
         Neyi kontrol ettiğimizi, neyi henüz kontrol etmediğimizi ve kendini nasıl koruyacağını
         burada açıkça yazıyoruz.
       </PageIntro>
 
-      <section aria-labelledby="edu-baslik" className="border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <h2 id="edu-baslik" className="text-2xl font-bold text-ink">
-              .edu.tr doğrulaması
-            </h2>
-            <p className="mt-3 inline-block rounded border border-line-strong px-2 py-1 text-sm text-ink">
+      <Section
+        id="edu"
+        title=".edu.tr doğrulaması"
+        intro={
+          <>
+            <span className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-surface px-2.5 py-0.5 text-[13px] text-ink">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink-3" />
               Durum: henüz devrede değil
-            </p>
-            <p className="mt-3 leading-relaxed text-ink-2">
+            </span>
+            <p className="mt-3">
               Bu kontrol hazır olana kadar sitede hiçbir hesapta ya da ilanda doğrulama işareti
               görünmez.
             </p>
-          </div>
-          <ol className="border-t border-line">
-            {EDU_STEPS.map((step, i) => (
-              <li key={step} className="grid grid-cols-[2.5rem_minmax(0,1fr)] border-b border-line py-4">
-                <span aria-hidden="true" className="tabular-nums text-ink-2">
-                  {i + 1}.
-                </span>
-                <p className="leading-relaxed text-ink">{step}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+          </>
+        }
+      >
+        <ol className="divide-y divide-line rounded-lg border border-line">
+          {EDU_STEPS.map((step, i) => (
+            <li key={step} className="grid grid-cols-[2.5rem_minmax(0,1fr)] px-4 py-4">
+              <span aria-hidden="true" className="font-mono text-sm leading-relaxed text-ink-3">
+                {i + 1}
+              </span>
+              <p className="leading-relaxed text-ink">{step}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
 
-      <section aria-labelledby="kapora-baslik" className="mt-16 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <div>
-            <h2 id="kapora-baslik" className="text-2xl font-bold text-ink">
-              Kapora dolandırıcılığına karşı kontrol listesi
-            </h2>
-            <p className="mt-3 leading-relaxed text-ink-2">
-              Ev tutmadan önce bu maddelerin hepsini işaretleyebiliyor olmalısın.
-            </p>
-          </div>
-          <ul className="border-t border-line">
-            {CHECKLIST.map((item) => (
-              <li key={item} className="flex gap-3 border-b border-line py-4 leading-relaxed text-ink">
-                <span aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 rounded-sm border border-ink-2" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <Section
+        id="kapora"
+        title="Kapora dolandırıcılığına karşı kontrol listesi"
+        intro="Ev tutmadan önce bu maddelerin hepsini işaretleyebiliyor olmalısın."
+        muted
+      >
+        <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+          {CHECKLIST.map((item) => (
+            <li key={item} className="flex gap-3 px-4 py-3.5 leading-relaxed text-ink">
+              <span aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 rounded-[4px] border border-line-strong" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-      <section id="hakkimizda" aria-labelledby="hakkimizda-baslik" className="mt-16 scroll-mt-24 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <h2 id="hakkimizda-baslik" className="text-2xl font-bold text-ink">
-            Hakkımızda
-          </h2>
-          <div className="max-w-[65ch] space-y-4 text-[17px] leading-relaxed text-ink-2">
-            <p>
-              ÜniAlo, başka şehirde okuyacak öğrencinin kampüse yakın ev, oda ya da ev arkadaşı
-              bulmasını kolaylaştırmak için kuruldu. İlanları yalnızca başvurusu incelenen ev
-              sahipleri, apartlar ve yurtlar verir.
-            </p>
-            <p>
-              Pilot sürümdeyiz. Şu an{" "}
-              {PILOT_CITIES.filter((c) => c.slug !== "kirsehir")
-                .map((c) => c.name)
-                .join(", ")}{" "}
-              şehirlerinde ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Uydurma ilan yayınlamıyoruz.
-            </p>
-            <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-line pt-4 text-[15px]">
-              <dt>Şirket</dt>
-              <dd className="text-ink">{COMPANY.legalName}</dd>
-              <dt>Adres</dt>
-              <dd className="text-ink">{COMPANY.address}</dd>
-              <dt>MERSİS</dt>
-              <dd className="text-ink">{COMPANY.mersis}</dd>
-            </dl>
-          </div>
+      <Section id="hakkimizda" title="Hakkımızda">
+        <div className="max-w-[65ch] space-y-4 text-base leading-relaxed text-ink-2">
+          <p>
+            ÜniAlo, başka şehirde okuyacak öğrencinin kampüse yakın ev, oda ya da ev arkadaşı
+            bulmasını kolaylaştırmak için kuruldu. İlanları yalnızca başvurusu incelenen ev
+            sahipleri, apartlar ve yurtlar verir.
+          </p>
+          <p>
+            Pilot sürümdeyiz. Şu an{" "}
+            {PILOT_CITIES.filter((c) => c.slug !== "kirsehir")
+              .map((c) => c.name)
+              .join(", ")}{" "}
+            şehirlerinde ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Uydurma ilan yayınlamıyoruz.
+          </p>
         </div>
-      </section>
+        <dl className="mt-6 divide-y divide-line border-y border-line text-sm">
+          {[
+            ["Şirket", COMPANY.legalName],
+            ["Adres", COMPANY.address],
+            ["MERSİS", COMPANY.mersis],
+          ].map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-4 py-2.5">
+              <dt className="text-ink-2">{k}</dt>
+              <dd className={k === "MERSİS" ? "font-mono text-[13px] text-ink" : "text-ink"}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
 
-      <section aria-labelledby="iletisim-baslik" className="mt-16 border-t border-ink pt-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
-          <h2 id="iletisim-baslik" className="text-2xl font-bold text-ink">
-            İletişim
-          </h2>
-          <div>
-            <p className="leading-relaxed text-ink-2">
-              Şüpheli bir ilan için ilan sayfasındaki bildirim bağlantısını kullan. Diğer her şey
-              için bize yaz.
-            </p>
-            <Link href="/iletisim" className={`${buttonVariants({ variant: "outline" })} mt-4`}>
-              İletişim sayfası
-            </Link>
-          </div>
-        </div>
-      </section>
-    </div>
+      <Section
+        id="iletisim"
+        title="İletişim"
+        intro="Şüpheli bir ilan için ilan sayfasındaki bildirim bağlantısını kullan. Diğer her şey için bize yaz."
+      >
+        <Link href="/iletisim" className={buttonVariants({ variant: "outline" })}>
+          İletişim sayfası
+        </Link>
+      </Section>
+    </>
   );
 }

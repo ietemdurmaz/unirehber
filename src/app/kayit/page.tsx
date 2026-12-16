@@ -84,9 +84,10 @@ export default function KayitPage() {
     [error?.field === field ? "kayit-hata" : null, hint].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-20">
-      <div className="max-w-md">
-        <h1 className="text-3xl font-bold text-ink">Hesap aç</h1>
+    <div className="border-b border-line bg-paper-2">
+      <div className="shell flex justify-center py-10 sm:py-16 lg:py-20">
+      <div className="w-full max-w-md rounded-lg border border-line bg-surface p-5 sm:p-8">
+        <h1 className="text-2xl text-ink">Hesap aç</h1>
         <p className="mt-2 text-ink-2">
           E-posta adresin gizli kalır. Toplulukta yalnızca kullanıcı adın görünür.
         </p>
@@ -194,13 +195,14 @@ export default function KayitPage() {
           </form>
         )}
 
-        <p className="mt-8 border-t border-line pt-5 text-[15px] text-ink-2">
+        <p className="mt-8 border-t border-line pt-5 text-sm text-ink-2">
           Zaten hesabın var mı?{" "}
           <Link href="/giris" className="text-accent underline">
             Giriş yap
           </Link>
         </p>
       </div>
+    </div>
     </div>
   );
 }

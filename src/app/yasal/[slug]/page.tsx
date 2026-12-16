@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageIntro } from "@/app/_ui/PageIntro";
 import { LEGAL_DOCS } from "@/data/legalDocs";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -27,45 +28,46 @@ export default async function YasalSayfa({ params }: Props) {
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:py-14">
-      <article className="max-w-[65ch]">
-        <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] font-bold leading-[1.1] text-ink">{doc.title}</h1>
-        <p className="mt-3 text-ink-2">Son güncelleme: {doc.updatedAt}</p>
+    <>
+      <PageIntro title={doc.title}>
+        <span className="font-mono text-sm">Son güncelleme: {doc.updatedAt}</span>
+      </PageIntro>
+      <div className="shell grid lg:grid-cols-12">
+        <article className="min-w-0 py-10 lg:col-span-8 lg:border-r lg:border-line lg:py-14 lg:pr-8">
+          <div className="max-w-[65ch] space-y-8">
+            {doc.sections.map((section) => (
+              <section key={section.heading}>
+                <h2 className="text-lg text-ink">{section.heading}</h2>
+                <p className="mt-2 text-base leading-relaxed text-ink-2">{section.body}</p>
+              </section>
+            ))}
+          </div>
+        </article>
 
-        <div className="mt-8 space-y-8">
-          {doc.sections.map((section) => (
-            <section key={section.heading}>
-              <h2 className="text-xl font-semibold text-ink">{section.heading}</h2>
-              <p className="mt-2 text-[17px] leading-relaxed text-ink-2">{section.body}</p>
-            </section>
-          ))}
-        </div>
-      </article>
-
-      <nav aria-label="Yasal metinler" className="lg:sticky lg:top-24 lg:self-start">
-        <h2 className="font-sans text-sm font-medium tracking-normal text-ink-2">Yasal metinler</h2>
-        <ul className="mt-2 border-t border-ink">
-          {Object.values(LEGAL_DOCS).map((item) => {
-            const current = item.slug === doc.slug;
-            return (
-              <li key={item.slug} className="border-b border-line">
-                <Link
-                  href={`/yasal/${item.slug}`}
-                  aria-current={current ? "page" : undefined}
-                  className={`flex min-h-11 items-center py-2 ${
-                    current ? "font-medium text-ink" : "text-ink-2 hover:text-ink hover:underline"
-                  }`}
-                >
-                  {current && (
-                    <span aria-hidden="true" className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                  )}
-                  {item.title}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </div>
+        <nav aria-label="Yasal metinler" className="border-t border-line py-8 lg:col-span-4 lg:border-t-0 lg:py-14 lg:pl-8">
+          <div className="lg:sticky lg:top-24">
+            <h2 className="text-[13px] font-medium tracking-normal text-ink-2">Yasal metinler</h2>
+            <ul className="mt-2 space-y-0.5">
+              {Object.values(LEGAL_DOCS).map((item) => {
+                const current = item.slug === doc.slug;
+                return (
+                  <li key={item.slug}>
+                    <Link
+                      href={`/yasal/${item.slug}`}
+                      aria-current={current ? "page" : undefined}
+                      className={`flex min-h-9 items-center rounded-md px-2.5 text-sm transition-colors ${
+                        current ? "bg-paper-3 font-medium text-ink" : "text-ink-2 hover:bg-paper-3 hover:text-ink"
+                      }`}
+                    >
+                      {item.title}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </>
   );
 }
