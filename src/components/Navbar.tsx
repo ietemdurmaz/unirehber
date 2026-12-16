@@ -3,47 +3,58 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { LISTING_LINKS } from "@/data/nav";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
-const NAV_ITEMS = [
-  { href: "/kesfet", label: "Keşfet" },
-  { href: "/barinma?tur=ev-oda", label: "Ev ve oda" },
-  { href: "/barinma?tur=yurt", label: "Yurtlar" },
-  { href: "/is-ilanlari", label: "Part-time iş" },
-  { href: "/rehber", label: "Şehir rehberi" },
+const PRIMARY_LINKS = [
+  { href: "/ev-sahipleri", label: "Ev Sahipleri" },
+  { href: "/guvenlik", label: "Güvenlik" },
+  { href: "/iletisim", label: "İletişim" },
 ];
 
-const menuLink =
-  "flex min-h-11 items-center rounded-sm px-3 text-[15px] font-medium text-ink hover:bg-paper";
+const LISTING_PATHS = ["/kesfet", "/barinma", "/is-ilanlari", "/rehber", "/ilan"];
+
+const menuItem =
+  "flex min-h-11 items-center rounded-md px-3 text-[15px] text-ink hover:bg-paper-2";
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  );
+}
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [open, setOpen] = useState<null | "listings" | "account" | "mobile">(null);
   const [username, setUsername] = useState<string | null>(null);
   const [fullName, setFullName] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const accountButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileMenuRef = useRef<HTMLElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const [logoutError, setLogoutError] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
+      if (barRef.current && !barRef.current.contains(e.target as Node)) setOpen(null);
     }
     function handleEscape(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       // Menu items unmount on close; hand focus back to the toggle instead of dropping it to <body>.
-      const focused = document.activeElement;
-      if (focused && dropdownRef.current?.contains(focused)) accountButtonRef.current?.focus();
-      if (focused && mobileMenuRef.current?.contains(focused)) menuButtonRef.current?.focus();
-      setDropdownOpen(false);
-      setMenuOpen(false);
+      const toggle = barRef.current?.querySelector<HTMLButtonElement>("button[aria-expanded='true']");
+      toggle?.focus();
+      setOpen(null);
     }
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEscape);
@@ -79,27 +90,24 @@ export function Navbar() {
       if (!active) return;
 
       const metaUsername =
-        typeof user.user_metadata?.username === "string"
-          ? user.user_metadata.username
-          : null;
-      const fallbackHandle = `uye_${user.id.slice(0, 6)}`;
-
-      setUsername(profile?.username || metaUsername || fallbackHandle);
+        typeof user.user_metadata?.username === "string" ? user.user_metadata.username : null;
+      setUsername(profile?.username || metaUsername || `uye_${user.id.slice(0, 6)}`);
       setFullName(
         profile?.full_name ||
-          (typeof user.user_metadata?.full_name === "string"
-            ? user.user_metadata.full_name
-            : null)
+          (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null)
       );
-      setUserRole((profile?.role as UserRole | undefined) ?? "student");
+      const role = profile?.role;
+      setUserRole(typeof role === "string" && role in ROLE_HIERARCHY ? (role as UserRole) : "student");
     }
 
-    loadUser();
+    loadUser().catch(() => {
+      // Network failure: stay in the signed-out view; protected pages still check on their own.
+    });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      loadUser();
+      loadUser().catch(() => {});
     });
 
     return () => {
@@ -109,46 +117,88 @@ export function Navbar() {
   }, []);
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    setLogoutError(false);
+    const { error } = await createClient().auth.signOut();
+    if (error) {
+      setLogoutError(true);
+      return;
+    }
     setUsername(null);
     setFullName(null);
     setUserRole(null);
-    setDropdownOpen(false);
+    setOpen(null);
     router.push("/");
     router.refresh();
   };
 
+  const toggle = (menu: "listings" | "account" | "mobile") =>
+    setOpen((prev) => (prev === menu ? null : menu));
+
   const canPublish = userRole ? hasMinimumRole(userRole, "publisher") : false;
   const canAccessAdmin = userRole ? hasMinimumRole(userRole, "moderator") : false;
-  const avatarInitial = (fullName || username || "U").charAt(0).toLocaleUpperCase("tr-TR");
-  const publishHref = canPublish ? "/ilan-ekle" : "/basvuru";
-  const publishLabel = canPublish ? "İlan yayınla" : "Yayınlayıcı ol";
+  const publishHref = canPublish ? "/ilan-ekle" : "/ev-sahipleri#basvuru";
+  const initial = (fullName || username || "Ü").charAt(0).toLocaleUpperCase("tr-TR");
+  const listingsActive = LISTING_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  const navLink = (active: boolean) =>
+    cn(
+      "flex h-9 items-center rounded-md px-3 text-[15px] transition-colors",
+      active ? "text-ink" : "text-ink-2 hover:text-ink"
+    );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header
+      ref={barRef}
+      // Any link click inside the bar navigates away: close open menus.
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a")) setOpen(null);
+      }}
+      className="sticky top-0 z-40 border-b border-line bg-paper"
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Link
           href="/"
-          className="shrink-0 rounded-sm bg-placard px-2.5 py-1 font-display text-[26px] text-ink"
+          className="font-display text-xl font-bold tracking-tight text-ink"
+          aria-label="ÜniAlo ana sayfa"
         >
-          UniRehber
+          ÜniAlo
         </Link>
 
-        <nav aria-label="Ana menü" className="hidden items-center gap-1 lg:flex">
-          {NAV_ITEMS.map((item) => {
-            const base = item.href.split("?")[0];
-            const isActive = pathname === base && base !== "/barinma";
+        <nav aria-label="Ana menü" className="ml-4 hidden items-center gap-0.5 lg:flex">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggle("listings")}
+              aria-expanded={open === "listings"}
+              aria-controls="ilanlar-menusu"
+              className={cn(navLink(listingsActive), "gap-1.5")}
+            >
+              İlanlar
+              <Chevron open={open === "listings"} />
+            </button>
+            {open === "listings" && (
+              <ul
+                id="ilanlar-menusu"
+                className="absolute left-0 top-full mt-2 w-56 rounded-md border border-line bg-surface p-1"
+              >
+                {LISTING_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={menuItem}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {PRIMARY_LINKS.map((item) => {
+            const active = pathname === item.href;
             return (
               <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex h-11 items-center border-b-[3px] px-3 text-[15px] font-medium transition-colors ${
-                  isActive
-                    ? "border-ink text-ink"
-                    : "border-transparent text-ink-2 hover:border-line-strong hover:text-ink"
-                }`}
+                aria-current={active ? "page" : undefined}
+                className={navLink(active)}
               >
                 {item.label}
               </Link>
@@ -156,191 +206,142 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <Link
-            href={publishHref}
-            className="flex h-11 items-center rounded-sm px-3 text-[15px] font-semibold text-ink underline decoration-placard decoration-[3px] hover:bg-paper"
-          >
-            {publishLabel}
-          </Link>
-
+        <div className="ml-auto flex items-center gap-2">
           {username ? (
-            <div className="relative" ref={dropdownRef}>
+            <div className="relative hidden lg:block">
               <button
-                ref={accountButtonRef}
                 type="button"
-                onClick={() => setDropdownOpen((prev) => !prev)}
-                aria-expanded={dropdownOpen}
+                onClick={() => toggle("account")}
+                aria-expanded={open === "account"}
                 aria-controls="hesap-menusu"
-                className="flex h-11 items-center gap-2 rounded-sm border border-line py-1 pl-1.5 pr-3 text-sm font-semibold text-ink transition-colors hover:border-ink"
+                className="flex h-9 items-center gap-2 rounded-md px-2 text-sm text-ink hover:bg-paper-2"
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-sm bg-ink text-sm font-bold text-placard"
+                  className="flex h-6 w-6 items-center justify-center rounded bg-ink text-xs font-semibold text-white"
                 >
-                  {avatarInitial}
+                  {initial}
                 </span>
-                <span className="max-w-[130px] truncate">@{username}</span>
+                <span className="max-w-[9rem] truncate">@{username}</span>
+                <Chevron open={open === "account"} />
               </button>
-
-              {dropdownOpen && (
+              {open === "account" && (
                 <div
                   id="hesap-menusu"
-                  className="absolute right-0 mt-2 w-64 rounded-md border border-line bg-surface p-2 shadow-pop"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-md border border-line bg-surface p-1"
                 >
                   <div className="border-b border-line px-3 pb-3 pt-2">
-                    <p className="truncate font-semibold text-ink">{fullName || `@${username}`}</p>
-                    <p className="truncate text-sm text-ink-3">@{username}</p>
+                    <p className="truncate font-medium text-ink">{fullName || `@${username}`}</p>
                     {userRole && (
-                      <span
-                        className={`mt-2 inline-flex rounded-sm border px-2 py-0.5 text-xs font-semibold ${ROLE_HIERARCHY[userRole].badgeClass}`}
-                      >
-                        {ROLE_HIERARCHY[userRole].label}
-                      </span>
+                      <p className="text-sm text-ink-2">{ROLE_HIERARCHY[userRole].label}</p>
                     )}
                   </div>
-
                   <div className="py-1">
-                    <Link href="/profil" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                    <Link href="/profil" className={menuItem}>
                       Profilim ve favorilerim
                     </Link>
-                    {!canPublish && (
-                      <Link href="/basvuru" onClick={() => setDropdownOpen(false)} className={menuLink}>
-                        Yayınlayıcı başvurusu
-                      </Link>
-                    )}
                     {canPublish && (
-                      <Link href="/ilan-ekle" onClick={() => setDropdownOpen(false)} className={menuLink}>
-                        Yeni ilan yayınla
+                      <Link href="/ilan-ekle" className={menuItem}>
+                        Yeni ilan ver
                       </Link>
                     )}
                     {canAccessAdmin && (
-                      <Link href="/admin" onClick={() => setDropdownOpen(false)} className={menuLink}>
+                      <Link href="/admin" className={menuItem}>
                         Yönetim paneli
                       </Link>
                     )}
                   </div>
-
                   <div className="border-t border-line pt-1">
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex min-h-11 w-full items-center rounded-sm px-3 text-left text-[15px] font-medium text-signal hover:bg-signal-soft"
-                    >
+                    <button type="button" onClick={handleLogout} className={cn(menuItem, "w-full text-left")}>
                       Çıkış yap
                     </button>
+                    {logoutError && (
+                      <p role="alert" className="px-3 pb-2 text-sm text-danger">
+                        Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
             </div>
           ) : (
-            <>
-              <Link
-                href="/giris"
-                className="flex h-11 items-center rounded-sm px-3 text-[15px] font-semibold text-ink hover:bg-paper"
-              >
-                Giriş yap
-              </Link>
-              <Link
-                href="/kayit"
-                className="flex h-11 items-center rounded-sm bg-ink px-4 text-[15px] font-semibold text-surface transition-colors hover:bg-ink-2"
-              >
-                Kayıt ol
-              </Link>
-            </>
+            <Link href="/giris" className={cn(navLink(pathname === "/giris"), "hidden lg:flex")}>
+              Giriş yap
+            </Link>
           )}
-        </div>
 
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          aria-expanded={menuOpen}
-          aria-controls="mobil-menu"
-          className="flex h-11 items-center gap-2 rounded-sm border border-ink px-3 text-sm font-semibold text-ink lg:hidden"
-        >
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-            {menuOpen ? <path d="M4 4l12 12M16 4L4 16" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
-          </svg>
-          {menuOpen ? "Kapat" : "Menü"}
-        </button>
+          <Link href={publishHref} className={buttonVariants({ size: "sm" })}>
+            İlan Ver
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => toggle("mobile")}
+            aria-expanded={open === "mobile"}
+            aria-controls="mobil-menu"
+            className="flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-sm text-ink lg:hidden"
+          >
+            {open === "mobile" ? "Kapat" : "Menü"}
+          </button>
+        </div>
       </div>
 
-      {menuOpen && (
-        <nav
-          ref={mobileMenuRef}
-          id="mobil-menu"
-          aria-label="Mobil menü"
-          className="border-t border-line bg-surface px-4 pb-5 pt-3 lg:hidden"
-        >
-          <div className="flex flex-col">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-12 items-center border-b border-line text-base font-medium text-ink"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <Link
-              href={publishHref}
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-12 items-center border-b border-line text-base font-semibold text-ink underline decoration-placard decoration-[3px]"
-            >
-              {publishLabel}
-            </Link>
-            {canAccessAdmin && (
-              <Link
-                href="/admin"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-12 items-center border-b border-line text-base font-medium text-ink"
-              >
-                Yönetim paneli
-              </Link>
-            )}
+      {open === "mobile" && (
+        <nav id="mobil-menu" aria-label="Mobil menü" className="border-t border-line bg-paper lg:hidden">
+          <div className="mx-auto max-w-6xl px-4 pb-6 pt-2 sm:px-6">
+            <p className="pt-3 text-sm text-ink-2">İlanlar</p>
+            <ul className="mt-1 border-t border-line">
+              {LISTING_LINKS.map((item) => (
+                <li key={item.href} className="border-b border-line">
+                  <Link href={item.href} className="flex min-h-12 items-center text-base text-ink">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <ul className="mt-4 border-t border-line">
+              {PRIMARY_LINKS.map((item) => (
+                <li key={item.href} className="border-b border-line">
+                  <Link href={item.href} className="flex min-h-12 items-center text-base text-ink">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+              {canAccessAdmin && (
+                <li className="border-b border-line">
+                  <Link href="/admin" className="flex min-h-12 items-center text-base text-ink">
+                    Yönetim paneli
+                  </Link>
+                </li>
+              )}
+            </ul>
 
-            <div className="mt-4 flex gap-2">
+            <div className="mt-5 flex gap-2">
               {username ? (
                 <>
-                  <Link
-                    href="/profil"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-12 flex-1 items-center justify-center truncate rounded-sm bg-placard px-3 font-semibold text-ink"
-                  >
+                  <Link href="/profil" className={cn(buttonVariants({ variant: "outline" }), "flex-1 truncate")}>
                     @{username}
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      handleLogout();
-                    }}
-                    className="min-h-12 rounded-sm border border-signal px-4 font-semibold text-signal"
-                  >
-                    Çıkış
+                  <button type="button" onClick={handleLogout} className={buttonVariants({ variant: "ghost" })}>
+                    Çıkış yap
                   </button>
                 </>
               ) : (
                 <>
-                  <Link
-                    href="/giris"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-sm border border-ink font-semibold text-ink"
-                  >
+                  <Link href="/giris" className={cn(buttonVariants({ variant: "outline" }), "flex-1")}>
                     Giriş yap
                   </Link>
-                  <Link
-                    href="/kayit"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-sm bg-ink font-semibold text-surface"
-                  >
-                    Kayıt ol
+                  <Link href="/kayit" className={cn(buttonVariants({ variant: "ink" }), "flex-1")}>
+                    Hesap aç
                   </Link>
                 </>
               )}
             </div>
+            {logoutError && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene.
+              </p>
+            )}
           </div>
         </nav>
       )}

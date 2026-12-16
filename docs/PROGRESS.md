@@ -1,4 +1,4 @@
-# UniRehber — İlerleme ve Karar Günlüğü
+# ÜniAlo — İlerleme ve Karar Günlüğü
 
 Bu dosya, proje boyunca alınan tüm kararları ve tamamlanan her adımı tarih sırasıyla kayıt altına alır.
 

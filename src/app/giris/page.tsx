@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from "@/lib/validation";
 
@@ -10,6 +13,7 @@ export default function GirisPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -17,17 +21,24 @@ export default function GirisPage() {
     e.preventDefault();
     if (loading) return;
     setError(null);
+    if (!email.trim() || !password) {
+      setError("E-posta ve şifreni yaz.");
+      return;
+    }
     setLoading(true);
 
     try {
-      const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { error: signInError } = await createClient().auth.signInWithPassword({
         email: email.trim(),
         password,
       });
 
       if (signInError) {
-        setError("E-posta veya şifre hatalı. Lütfen tekrar dene.");
+        setError(
+          signInError.code === "email_not_confirmed"
+            ? "E-posta adresini henüz onaylamadın. Gelen kutundaki onay bağlantısına tıkla."
+            : "E-posta ya da şifre yanlış. Tekrar dene."
+        );
         setLoading(false);
         return;
       }
@@ -37,65 +48,68 @@ export default function GirisPage() {
       router.push(safeRedirectPath(next));
       router.refresh();
     } catch {
-      setError("Giriş sırasında bir hata oluştu.");
+      setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
       setLoading(false);
     }
   };
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-md items-center px-4 py-12">
-      <div className="w-full rounded-3xl border border-slate-200/80 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Giriş Yap</h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          UniRehber hesabınla devam et.
-        </p>
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-20">
+      <div className="max-w-sm">
+        <h1 className="text-3xl font-bold text-ink">Giriş yap</h1>
+        <p className="mt-2 text-ink-2">ÜniAlo hesabınla devam et.</p>
 
-        {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+          {error && (
+            <Alert tone="error" id="giris-hata">
+              {error}
+            </Alert>
+          )}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              E-posta
-            </label>
-            <input
+            <Label htmlFor="g-eposta">E-posta</Label>
+            <Input
+              id="g-eposta"
               type="email"
-              required
+              autoComplete="email"
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="ogrenci@universite.edu.tr"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-slate-900 focus:bg-white focus:outline-none"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "giris-hata" : undefined}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              Şifre
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-slate-900 focus:bg-white focus:outline-none"
-            />
+            <Label htmlFor="g-sifre">Şifre</Label>
+            <div className="relative">
+              <Input
+                id="g-sifre"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "giris-hata" : undefined}
+                className="pr-20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-pressed={showPassword}
+                className="absolute inset-y-1 right-1 rounded px-3 text-sm text-ink-2 hover:text-ink"
+              >
+                {showPassword ? "Gizle" : "Göster"}
+              </button>
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
-          </button>
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Giriş yapılıyor…" : "Giriş yap"}
+          </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
+        <p className="mt-8 border-t border-line pt-5 text-[15px] text-ink-2">
           Hesabın yok mu?{" "}
-          <Link href="/kayit" className="font-semibold text-slate-900 hover:underline">
-            Hesap Oluştur
+          <Link href="/kayit" className="text-accent underline">
+            Hesap aç
           </Link>
         </p>
       </div>

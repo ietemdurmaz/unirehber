@@ -10,8 +10,8 @@ const ROUTES: { path: string; priority: number }[] = [
   { path: "/barinma", priority: 0.9 },
   { path: "/is-ilanlari", priority: 0.9 },
   { path: "/rehber", priority: 0.8 },
-  { path: "/basvuru", priority: 0.6 },
-  { path: "/hakkimizda", priority: 0.5 },
+  { path: "/ev-sahipleri", priority: 0.7 },
+  { path: "/guvenlik", priority: 0.6 },
   { path: "/katki", priority: 0.5 },
   { path: "/iletisim", priority: 0.5 },
 ];

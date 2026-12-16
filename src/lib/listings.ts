@@ -108,6 +108,20 @@ export async function fetchPublicListingById(id: string): Promise<Listing | null
   return data ? mapDbRowToListing(data as DbListingRow) : null;
 }
 
+/** Newest approved housing listings as an anonymous visitor sees them. Throws on query failure. */
+export async function fetchLatestHousingListings(limit = 5): Promise<Listing[]> {
+  const { data, error } = await createAnonClient()
+    .from("listings")
+    .select(CARD_COLUMNS)
+    .eq("status", "approved")
+    .in("category", ["ev-oda", "yurt"])
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as DbListingRow[]).map(mapDbRowToListing);
+}
+
 /** Newest approved listings for the sitemap (anon, bounded). Throws on query failure. */
 export async function fetchSitemapListings(
   limit = 500

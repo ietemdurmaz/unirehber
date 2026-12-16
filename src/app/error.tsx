@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
@@ -16,25 +17,16 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   return (
     <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
       <div role="alert" className="max-w-xl">
-        <h1 className="font-display text-[clamp(2.25rem,6vw,4rem)] text-ink">
+        <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] font-bold leading-[1.1] text-ink">
           Bu sayfa yüklenemedi
         </h1>
         <p className="mt-4 text-lg leading-relaxed text-ink-2">
           Bir şeyler ters gitti. Tekrar dene; sorun sürerse bize yaz.
         </p>
-        {digest && <p className="mt-2 text-sm text-ink-3">Hata kodu: {digest}</p>}
-        <div className="mt-8 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => retry()}
-            className="min-h-12 rounded-sm bg-ink px-6 font-semibold text-placard transition-colors hover:bg-ink-2"
-          >
-            Tekrar dene
-          </button>
-          <Link
-            href="/iletisim"
-            className="flex min-h-12 items-center rounded-sm border-2 border-ink px-5 font-semibold text-ink transition-colors hover:bg-placard"
-          >
+        {digest && <p className="mt-2 text-sm text-ink-2">Hata kodu: {digest}</p>}
+        <div className="mt-8 flex flex-wrap gap-2">
+          <Button onClick={() => retry()}>Tekrar dene</Button>
+          <Link href="/iletisim" className={buttonVariants({ variant: "outline" })}>
             Sorunu bildir
           </Link>
         </div>

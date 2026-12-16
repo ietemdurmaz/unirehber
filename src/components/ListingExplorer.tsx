@@ -2,35 +2,73 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ListingCard } from "@/components/ListingCard";
-import { PILOT_CITIES } from "@/data/pilotData";
+import { PhotoSlot } from "@/app/_ui/PageIntro";
+import { ListingRow, ListingRowHeader } from "@/components/ListingCard";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
+import { Alert } from "@/components/ui/alert";
+import { PILOT_CITIES, universityLabel } from "@/data/pilotData";
 import { fetchApprovedListings } from "@/lib/listings";
-import { Listing, ListingCategory, PilotCitySlug } from "@/types/listing";
+import {
+  TYPE_LABELS,
+  filterListings,
+  parseBudget,
+  parseTypeFilter,
+  type ListingType,
+  type SortOrder,
+  type TypeFilter,
+} from "@/lib/listingFilters";
+import { cn } from "@/lib/utils";
+import { Listing, ListingCategory } from "@/types/listing";
 
-interface ListingExplorerProps {
-  mode: "all" | "barinma" | "part-time";
-  initialCity?: string;
-  initialType?: string;
+export type ExplorerMode = "all" | "barinma" | "ev-oda" | "part-time";
+
+const ALLOWED: Record<ExplorerMode, ListingCategory[]> = {
+  all: ["ev-oda", "yurt", "part-time"],
+  barinma: ["ev-oda", "yurt"],
+  "ev-oda": ["ev-oda"],
+  "part-time": ["part-time"],
+};
+
+const TYPES_BY_MODE: Record<ExplorerMode, ListingType[]> = {
+  all: ["daire", "oda", "ev-arkadasi", "yurt", "part-time"],
+  barinma: ["daire", "oda", "ev-arkadasi", "yurt"],
+  "ev-oda": ["daire", "oda", "ev-arkadasi"],
+  "part-time": [],
+};
+
+export interface ExplorerParams {
+  sehir?: string;
+  universite?: string;
+  tip?: string;
+  butce?: string;
 }
 
-export function ListingExplorer({
-  mode,
-  initialCity = "all",
-  initialType = "all",
-}: ListingExplorerProps) {
+export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: ExplorerParams }) {
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [selectedCity, setSelectedCity] = useState<string>(initialCity);
-  const [selectedType, setSelectedType] = useState<string>(initialType);
-  const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const initialCity = PILOT_CITIES.some((c) => c.slug === params.sehir) ? params.sehir! : "all";
+  const [city, setCity] = useState(initialCity);
+  const [universitySlug, setUniversitySlug] = useState(typeof params.universite === "string" ? params.universite : "all");
+  const initialType = parseTypeFilter(params.tip);
+  const [type, setType] = useState<TypeFilter>(
+    TYPES_BY_MODE[mode].includes(initialType as ListingType) ? initialType : "all"
+  );
+  const [budget, setBudget] = useState(typeof params.butce === "string" ? params.butce : "");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortOrder>("new");
+  const [view, setView] = useState<"list" | "map">("list");
 
   useEffect(() => {
     let active = true;
     fetchApprovedListings()
       .then((items) => {
-        if (active) setAllListings(items);
+        if (!active) return;
+        setAllListings(items);
+        setLoadError(false);
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -41,200 +79,277 @@ export function ListingExplorer({
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
-  const filteredListings = useMemo(() => {
-    const allowedCategories: ListingCategory[] =
-      mode === "all"
-        ? ["ev-oda", "yurt", "part-time"]
-        : mode === "barinma"
-        ? ["ev-oda", "yurt"]
-        : ["part-time"];
+  const universities = useMemo(
+    () =>
+      PILOT_CITIES.filter((c) => city === "all" || c.slug === city).flatMap((c) =>
+        c.universities.map((u) => ({ ...u, cityName: c.name }))
+      ),
+    [city]
+  );
+  const selectedUniversity = universities.find((u) => u.slug === universitySlug) ?? null;
+  const maxPrice = mode === "part-time" ? null : parseBudget(budget);
 
-    const filtered = allListings.filter((item) => {
-      if (!allowedCategories.includes(item.category)) return false;
-      if (mode !== "part-time" && selectedType !== "all" && item.category !== selectedType) {
-        return false;
-      }
-      if (selectedCity !== "all" && item.citySlug !== (selectedCity as PilotCitySlug)) {
-        return false;
-      }
-      if (query.trim()) {
-        const q = query.trim().toLowerCase();
-        const haystack =
-          `${item.title} ${item.summary} ${item.university} ${item.district} ${item.subCategory} ${item.cityName}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
+  const results = useMemo(
+    () =>
+      filterListings(
+        allListings,
+        { city, universityName: selectedUniversity?.name ?? null, type, maxPrice, query, sort },
+        ALLOWED[mode]
+      ),
+    [allListings, city, selectedUniversity, type, maxPrice, query, sort, mode]
+  );
 
-    if (sortBy === "price-asc") {
-      return [...filtered].sort((a, b) => a.price - b.price);
-    }
-    if (sortBy === "price-desc") {
-      return [...filtered].sort((a, b) => b.price - a.price);
-    }
-    return filtered;
-  }, [allListings, mode, selectedCity, selectedType, sortBy, query]);
+  const filtered =
+    city !== "all" || selectedUniversity || type !== "all" || maxPrice !== null || query.trim() !== "";
+
+  const reset = () => {
+    setCity("all");
+    setUniversitySlug("all");
+    setType("all");
+    setBudget("");
+    setQuery("");
+    setSort("new");
+  };
 
   return (
-    <div>
-      {/* Hızlı Şehir Çipleri */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setSelectedCity("all")}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-            selectedCity === "all"
-              ? "bg-slate-900 text-white"
-              : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
-          }`}
-        >
-          Tüm Şehirler
-        </button>
-        {PILOT_CITIES.map((city) => (
-          <button
-            key={city.slug}
-            type="button"
-            onClick={() => setSelectedCity(city.slug)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              selectedCity === city.slug
-                ? "bg-blue-600 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
-            }`}
+    <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+      <form
+        aria-label="İlan filtreleri"
+        onSubmit={(e) => e.preventDefault()}
+        className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1"
+      >
+        <div>
+          <Label htmlFor="f-sehir">Şehir</Label>
+          <NativeSelect
+            id="f-sehir"
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              setUniversitySlug("all");
+            }}
           >
-            {city.name}
-          </button>
-        ))}
-      </div>
+            <option value="all">Bütün şehirler</option>
+            {PILOT_CITIES.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
 
-      {/* Filtre & Sıralama Çubuğu */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-4">
-          {mode !== "part-time" && (
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
-                Kategori
-              </label>
-              <select
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-              >
-                <option value="all">Tümü</option>
-                <option value="ev-oda">Kiralık Ev / Oda</option>
-                <option value="yurt">Yurt &amp; Apart</option>
-                {mode === "all" && <option value="part-time">Part-Time İş</option>}
-              </select>
-            </div>
-          )}
+        <div>
+          <Label htmlFor="f-kampus">Kampüs</Label>
+          <NativeSelect
+            id="f-kampus"
+            value={selectedUniversity ? universitySlug : "all"}
+            onChange={(e) => setUniversitySlug(e.target.value)}
+          >
+            <option value="all">Bütün kampüsler</option>
+            {universities.map((u) => (
+              <option key={u.slug} value={u.slug}>
+                {city === "all" ? `${u.cityName}: ` : ""}
+                {universityLabel(u)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
 
-          <div className={mode === "part-time" ? "sm:col-span-3" : "sm:col-span-2"}>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">
-              Üniversite, Semt veya Anahtar Kelime
-            </label>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Örn: kampüs, yurt, 1+1, barista..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+        {TYPES_BY_MODE[mode].length > 0 && (
+          <div>
+            <Label htmlFor="f-tip">Ne arıyorsun?</Label>
+            <NativeSelect id="f-tip" value={type} onChange={(e) => setType(parseTypeFilter(e.target.value))}>
+              <option value="all">Hepsi</option>
+              {TYPES_BY_MODE[mode].map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_LABELS[t]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        )}
+
+        {mode !== "part-time" && (
+          <div>
+            <Label htmlFor="f-butce">En fazla aylık kira (₺)</Label>
+            <Input
+              id="f-butce"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={500}
+              value={budget}
+              onChange={(e) => setBudget(e.target.value)}
+              placeholder="Örnek: 9000"
+              className="tabular-nums"
             />
           </div>
+        )}
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Label htmlFor="f-ara">Kelime ara</Label>
+          <Input
+            id="f-ara"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Mahalle, sokak, başlık"
+          />
+        </div>
+
+        {mode !== "part-time" && (
+          <FieldHint className="mt-0 sm:col-span-2 lg:hidden">
+            Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
+          </FieldHint>
+        )}
+        {mode !== "part-time" && (
+          <fieldset disabled className="hidden gap-4 border-t border-line pt-4 lg:grid">
+            <legend className="sr-only">Henüz açılmayan filtreler</legend>
+            <div>
+              <Label htmlFor="f-ulasim" className="text-ink-2">
+                Kampüse en fazla
+              </Label>
+              <NativeSelect id="f-ulasim" defaultValue="">
+                <option value="">Yakında</option>
+              </NativeSelect>
+            </div>
+            <div>
+              <Label htmlFor="f-esya" className="text-ink-2">
+                Eşya
+              </Label>
+              <NativeSelect id="f-esya" defaultValue="">
+                <option value="">Yakında</option>
+              </NativeSelect>
+            </div>
+            <div>
+              <Label htmlFor="f-arkadas" className="text-ink-2">
+                Ev arkadaşı tercihi
+              </Label>
+              <NativeSelect id="f-arkadas" defaultValue="">
+                <option value="">Yakında</option>
+              </NativeSelect>
+            </div>
+            <FieldHint className="mt-0">
+              Bu üç filtre, ilanlara ulaşım süresi, eşya ve ev arkadaşı bilgisi eklenince açılacak.
+            </FieldHint>
+          </fieldset>
+        )}
+      </form>
+
+      <section aria-labelledby="sonuc-baslik" className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <h2 id="sonuc-baslik" className="font-sans text-[15px] font-normal tracking-normal text-ink-2" aria-live="polite">
+            {loading ? (
+              "İlanlar yükleniyor…"
+            ) : loadError ? (
+              "İlanlar yüklenemedi"
+            ) : (
+              <>
+                <strong className="font-semibold tabular-nums text-ink">{results.length}</strong> ilan
+              </>
+            )}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {filtered && (
+              <Button variant="ghost" size="sm" onClick={reset}>
+                Filtreleri temizle
+              </Button>
+            )}
+            <label htmlFor="f-sira" className="sr-only">
               Sıralama
             </label>
-            <select
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as "default" | "price-asc" | "price-desc")
-              }
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+            <NativeSelect
+              id="f-sira"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortOrder)}
+              className="h-9 w-auto text-sm"
             >
-              <option value="default">En Yeni</option>
-              <option value="price-asc">En Düşük Fiyat</option>
-              <option value="price-desc">En Yüksek Fiyat</option>
-            </select>
+              <option value="new">En yeni</option>
+              <option value="price-asc">Ucuzdan pahalıya</option>
+              <option value="price-desc">Pahalıdan ucuza</option>
+            </NativeSelect>
+            <div role="group" aria-label="Görünüm" className="flex rounded-md border border-line-strong p-0.5">
+              {(["list", "map"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "h-8 rounded px-3 text-sm",
+                    view === v ? "bg-ink text-white" : "text-ink-2 hover:text-ink"
+                  )}
+                >
+                  {v === "list" ? "Liste" : "Harita"}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="mt-6 flex items-center justify-between text-sm text-slate-500">
-        <span>
-          {loading ? (
-            "Gerçek ilanlar yükleniyor..."
-          ) : (
-            <>
-              <strong className="text-slate-900">{filteredListings.length}</strong> onaylı
-              ilan listeleniyor
-            </>
-          )}
-        </span>
-        {(selectedCity !== "all" || selectedType !== "all" || query || sortBy !== "default") && (
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCity("all");
-              setSelectedType("all");
-              setSortBy("default");
-              setQuery("");
-            }}
-            className="font-semibold text-blue-600 hover:underline"
-          >
-            Filtreleri Sıfırla
-          </button>
+        {view === "map" ? (
+          <PhotoSlot
+            label="[YER TUTUCU: harita görünümü. Harita servisi bağlanınca ilanlar burada konumlarıyla görünecek.]"
+            className="mt-6 aspect-[4/3] w-full text-sm sm:aspect-[16/9]"
+          />
+        ) : loading ? (
+          <div role="status" className="mt-0">
+            <span className="sr-only">İlanlar yükleniyor…</span>
+            <ul aria-hidden="true">
+              {[0, 1, 2].map((n) => (
+                <li key={n} className="h-28 animate-pulse border-b border-line bg-paper-2/60" />
+              ))}
+            </ul>
+          </div>
+        ) : loadError ? (
+          <Alert tone="error" className="mt-6">
+            İlanlar yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-3"
+              onClick={() => {
+                setLoading(true);
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              Tekrar dene
+            </Button>
+          </Alert>
+        ) : results.length === 0 ? (
+          <div className="py-12">
+            <p className="text-lg font-semibold text-ink">
+              {allListings.length === 0 ? "Henüz yayında ilan yok." : "Bu filtrelere uyan ilan yok."}
+            </p>
+            <p className="mt-2 max-w-prose text-ink-2">
+              {allListings.length === 0
+                ? "Pilot sürümdeyiz ve örnek ilan göstermiyoruz. İlk ilanlar, başvurusu incelenen ev sahiplerinden gelecek."
+                : "Bütçeyi artırmayı ya da başka bir kampüs seçmeyi dene."}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {filtered ? (
+                <Button variant="outline" onClick={reset}>
+                  Filtreleri temizle
+                </Button>
+              ) : (
+                <Link href="/ev-sahipleri#basvuru" className={buttonVariants({ variant: "outline" })}>
+                  {mode === "part-time" ? "İşverensen başvur" : "Ev sahibiysen ilan ver"}
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <ListingRowHeader />
+            <ul>
+              {results.map((listing) => (
+                <ListingRow key={listing.id} listing={listing} />
+              ))}
+            </ul>
+          </>
         )}
-      </div>
-
-      {loading ? (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((n) => (
-            <div
-              key={n}
-              className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white"
-            />
-          ))}
-        </div>
-      ) : loadError ? (
-        <div
-          role="alert"
-          className="mt-6 rounded-3xl border border-rose-200 bg-rose-50 p-8 text-center text-sm text-rose-700"
-        >
-          İlanlar yüklenemedi. Bağlantını kontrol edip sayfayı yenile.
-        </div>
-      ) : filteredListings.length === 0 ? (
-        <div className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-base font-bold text-slate-900">
-            Henüz onaylanmış gerçek ilan bulunmuyor.
-          </p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-            Platformumuz pilot aşamasındadır ve hiçbir sahte/örnek veri kullanılmaz. İlk
-            gerçek ilanı paylaşmak için Yayınlayıcı Başvurusu yapabilirsin.
-          </p>
-          <div className="mt-5 flex justify-center gap-3">
-            <Link
-              href="/basvuru"
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700"
-            >
-              Yayınlayıcı Başvurusu Yap
-            </Link>
-            <Link
-              href="/katki"
-              className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Pilot Süreç Hakkında
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredListings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} />
-          ))}
-        </div>
-      )}
+      </section>
     </div>
   );
 }

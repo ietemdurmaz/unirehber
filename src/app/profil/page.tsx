@@ -2,60 +2,102 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
+import { PILOT_CITIES, WRITABLE_CITIES, formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
+type PriceUnit = "ay" | "saat" | "gun";
+type ListingStatus = "pending" | "approved" | "rejected" | "archived";
+
+interface MiniListing {
+  id: string;
+  title: string;
+  price: number;
+  price_unit: PriceUnit;
+  city_slug: string;
+  status: ListingStatus;
+}
+
+const STATUS_LABEL: Record<ListingStatus, string> = {
+  pending: "Onay bekliyor",
+  approved: "Yayında",
+  rejected: "Onaylanmadı",
+  archived: "Yayından kaldırıldı",
+};
+
+// shortcut: newest 50 of each list, no paging; add range() paging if users keep more.
+const LIST_LIMIT = 50;
+
+const cityName = (slug: string) => PILOT_CITIES.find((c) => c.slug === slug)?.name ?? slug;
+
 export default function ProfilPage() {
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<"loading" | "guest" | "ready" | "error">("loading");
   const [userId, setUserId] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [savedUsername, setSavedUsername] = useState("");
   const [citySlug, setCitySlug] = useState("");
+  const [savedCity, setSavedCity] = useState("");
   const [role, setRole] = useState<UserRole>("student");
-  const [favCount, setFavCount] = useState(0);
+  const [favorites, setFavorites] = useState<MiniListing[]>([]);
+  const [ownListings, setOwnListings] = useState<MiniListing[]>([]);
+  const [listsError, setListsError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
     async function load() {
-      try {
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!active || !user) {
-          setLoading(false);
-          return;
-        }
-        setUserId(user.id);
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) return setState("guest");
 
-        const [{ data: profile }, { count }] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("full_name, username, city_slug, role")
-            .eq("id", user.id)
-            .maybeSingle(),
-          supabase
-            .from("favorites")
-            .select("*", { count: "exact", head: true })
-            .eq("user_id", user.id),
-        ]);
+      const [profileRes, favRes, ownRes] = await Promise.all([
+        supabase.from("profiles").select("full_name, username, city_slug, role").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("favorites")
+          .select("listings(id, title, price, price_unit, city_slug, status)")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(LIST_LIMIT),
+        supabase
+          .from("listings")
+          .select("id, title, price, price_unit, city_slug, status")
+          .eq("owner_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(LIST_LIMIT),
+      ]);
+      if (!active) return;
+      if (profileRes.error) return setState("error");
 
-        if (!active) return;
-        setFullName(profile?.full_name || "");
-        setUsername(profile?.username || `uye_${user.id.slice(0, 6)}`);
-        setSavedUsername(profile?.username || "");
-        setCitySlug(profile?.city_slug || "erzincan");
-        setRole((profile?.role as UserRole) || "student");
-        setFavCount(count ?? 0);
-      } finally {
-        if (active) setLoading(false);
-      }
+      const profile = profileRes.data;
+      setUserId(user.id);
+      setFullName(profile?.full_name || "");
+      setUsername(profile?.username || "");
+      setSavedUsername(profile?.username || "");
+      setCitySlug(profile?.city_slug || "");
+      setSavedCity(profile?.city_slug || "");
+      const r = profile?.role;
+      setRole(typeof r === "string" && r in ROLE_HIERARCHY ? (r as UserRole) : "student");
+
+      if (favRes.error || ownRes.error) setListsError(true);
+      // RLS hides favorites whose listing is no longer visible; those come back as null.
+      const favRows = (favRes.data ?? []) as unknown as { listings: MiniListing | null }[];
+      setFavorites(favRows.flatMap((f) => (f.listings ? [f.listings] : [])));
+      setOwnListings((ownRes.data ?? []) as MiniListing[]);
+      setState("ready");
     }
-    load();
+    load().catch(() => {
+      if (active) setState("error");
+    });
     return () => {
       active = false;
     };
@@ -67,166 +109,269 @@ export default function ProfilPage() {
     setMessage(null);
 
     const name = cleanText(fullName, "Ad soyad", LIMITS.name, { required: false });
-    if (!name.ok) return setMessage(name.error);
+    if (!name.ok) return setMessage({ tone: "error", text: name.error });
     // Legacy stored usernames may not fit the new rule; only validate when it changes.
     const usernameChanged = username.trim() !== savedUsername;
-    const handle = usernameChanged
-      ? normalizeUsername(username)
-      : { ok: true as const, value: savedUsername };
-    if (!handle.ok) return setMessage(handle.error);
+    const handle = usernameChanged ? normalizeUsername(username) : { ok: true as const, value: savedUsername };
+    if (!handle.ok) return setMessage({ tone: "error", text: handle.error });
+    const cityChanged = citySlug !== savedCity;
+    if (cityChanged && !WRITABLE_CITIES.some((c) => c.slug === citySlug)) {
+      return setMessage({ tone: "error", text: "Listeden bir şehir seç." });
+    }
 
     setSaving(true);
     try {
-      const supabase = createClient();
+      const patch: Record<string, string> = { full_name: name.value };
+      if (usernameChanged) patch.username = handle.value;
+      if (cityChanged) patch.city_slug = citySlug;
       // select() makes an RLS-filtered no-op visible instead of a silent "success".
-      const { data, error } = await supabase
+      const { data, error } = await createClient()
         .from("profiles")
-        .update(
-          usernameChanged
-            ? { full_name: name.value, username: handle.value }
-            : { full_name: name.value }
-        )
+        .update(patch)
         .eq("id", userId)
         .select("id")
         .maybeSingle();
 
       if (error || !data) {
-        setMessage(
-          error?.code === "23505"
-            ? "Bu kullanıcı adı başka bir üye tarafından kullanılıyor."
-            : "Profil güncellenemedi. Lütfen tekrar dene."
-        );
+        setMessage({
+          tone: "error",
+          text:
+            error?.code === "23505"
+              ? "Bu kullanıcı adı başka bir üyede. Başka bir ad dene."
+              : "Profil kaydedilemedi. Tekrar dene.",
+        });
       } else {
         setFullName(name.value);
         setUsername(handle.value);
         setSavedUsername(handle.value);
-        setMessage("Profilin güncellendi!");
+        setSavedCity(citySlug);
+        setMessage({ tone: "success", text: "Profilin kaydedildi." });
       }
     } catch {
-      setMessage("Bağlantı hatası: profil güncellenemedi.");
+      setMessage({ tone: "error", text: "Bağlantı kurulamadı; profil kaydedilemedi." });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  const removeFavorite = async (listingId: string) => {
+    if (!userId || busyId) return;
+    setBusyId(listingId);
+    setMessage(null);
+    try {
+      const { error } = await createClient()
+        .from("favorites")
+        .delete()
+        .eq("user_id", userId)
+        .eq("listing_id", listingId);
+      if (error) throw error;
+      setFavorites((prev) => prev.filter((f) => f.id !== listingId));
+    } catch {
+      setMessage({ tone: "error", text: "Favori kaldırılamadı. Tekrar dene." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const archiveListing = async (listingId: string) => {
+    if (busyId || !window.confirm("Bu ilanı yayından kaldırmak istiyor musun?")) return;
+    setBusyId(listingId);
+    setMessage(null);
+    try {
+      const { data, error } = await createClient()
+        .from("listings")
+        .update({ status: "archived" })
+        .eq("id", listingId)
+        .select("id");
+      if (error || !data?.length) throw error ?? new Error("no rows");
+      setOwnListings((prev) => prev.map((l) => (l.id === listingId ? { ...l, status: "archived" } : l)));
+      setMessage({ tone: "success", text: "İlan yayından kaldırıldı." });
+    } catch {
+      setMessage({ tone: "error", text: "İlan yayından kaldırılamadı. Tekrar dene." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (state === "loading") {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-md items-center justify-center px-4">
-        <p className="text-sm text-slate-500">Profil yükleniyor...</p>
+      <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-ink-2 sm:px-6">
+        Profil yükleniyor…
+      </p>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <Alert tone="error" className="max-w-xl">
+          Profil yüklenemedi. Sayfayı yenileyip tekrar dene.
+        </Alert>
       </div>
     );
   }
 
-  if (!userId) {
+  if (state === "guest") {
     return (
-      <div className="mx-auto flex min-h-[65vh] max-w-md items-center px-4 py-12">
-        <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <h1 className="text-xl font-bold text-slate-900">Profilini Görüntüle</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            @kullaniciadi ayarların, favorilerin ve başvuru durumun için giriş yap.
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link
-              href="/giris"
-              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Giriş Yap
-            </Link>
-            <Link
-              href="/kayit"
-              className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700"
-            >
-              Kayıt Ol
-            </Link>
-          </div>
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h1 className="text-3xl font-bold text-ink">Profil</h1>
+        <p className="mt-2 text-ink-2">Favorilerini ve ilanlarını görmek için giriş yap.</p>
+        <div className="mt-6 flex gap-2">
+          <Link href="/giris?next=%2Fprofil" className={buttonVariants()}>
+            Giriş yap
+          </Link>
+          <Link href="/kayit" className={buttonVariants({ variant: "outline" })}>
+            Hesap aç
+          </Link>
         </div>
       </div>
     );
   }
 
-  const roleInfo = ROLE_HIERARCHY[role];
+  const canPublish = hasMinimumRole(role, "publisher");
+  // Keep a legacy/unknown saved city selectable so saving the form does not silently change it.
+  const cityOptions = WRITABLE_CITIES.some((c) => c.slug === savedCity) || !savedCity
+    ? WRITABLE_CITIES
+    : [...WRITABLE_CITIES, { slug: savedCity, name: cityName(savedCity) }];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-6">
-          <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-xl font-bold text-white">
-              {(fullName || username || "U").charAt(0).toUpperCase()}
-            </span>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">
-                {fullName || `@${username}`}
-              </h1>
-              <p className="text-sm text-slate-500">@{username}</p>
-            </div>
-          </div>
-
-          <span
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${roleInfo.badgeClass}`}
-          >
-            {roleInfo.label}
-          </span>
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-5">
+        <div>
+          <h1 className="text-3xl font-bold text-ink">{fullName || (username ? `@${username}` : "Profil")}</h1>
+          <p className="mt-1 text-ink-2">
+            {username && `@${username} · `}
+            {ROLE_HIERARCHY[role].label}
+          </p>
         </div>
+        {canPublish ? (
+          <Link href="/ilan-ekle" className={buttonVariants()}>
+            Yeni ilan ver
+          </Link>
+        ) : (
+          <Link href="/ev-sahipleri#basvuru" className={buttonVariants({ variant: "outline" })}>
+            Ev sahibiysen başvur
+          </Link>
+        )}
+      </header>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <span className="text-xs text-slate-500">Şehir</span>
-            <p className="mt-1 font-bold capitalize text-slate-900">{citySlug}</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <span className="text-xs text-slate-500">Kayıtlı Favoriler</span>
-            <p className="mt-1 font-bold text-slate-900">{favCount} ilan</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <span className="text-xs text-slate-500">İlan Yetkisi</span>
-            <p className="mt-1 font-bold text-slate-900">
-              {hasMinimumRole(role, "publisher") ? "Aktif" : "Öğrenci (Görüntüleme)"}
-            </p>
-          </div>
-        </div>
+      {message && (
+        <Alert tone={message.tone} className="mt-6 max-w-2xl">
+          {message.text}
+        </Alert>
+      )}
+      {listsError && (
+        <Alert tone="error" className="mt-6 max-w-2xl">
+          Favorilerin ya da ilanların yüklenemedi. Sayfayı yenileyip tekrar dene.
+        </Alert>
+      )}
 
-        <form onSubmit={handleSave} className="mt-8 space-y-4">
-          <h2 className="text-base font-bold text-slate-900">Profil Bilgileri</h2>
-          {message && (
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800">
-              {message}
-            </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+        <section aria-labelledby="bilgiler">
+          <h2 id="bilgiler" className="text-xl font-semibold text-ink">
+            Bilgilerin
+          </h2>
+          <form onSubmit={handleSave} noValidate className="mt-4 space-y-5">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Ad Soyad
-              </label>
-              <input
-                type="text"
-                maxLength={LIMITS.name}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
-              />
+              <Label htmlFor="p-ad">Ad soyad</Label>
+              <Input id="p-ad" autoComplete="name" maxLength={LIMITS.name} value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
-                Kullanıcı Adı (@)
-              </label>
-              <input
-                type="text"
+              <Label htmlFor="p-kullanici">Kullanıcı adı</Label>
+              <Input
+                id="p-kullanici"
+                autoCapitalize="none"
                 maxLength={30}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:outline-none"
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                aria-describedby="p-kullanici-ipucu"
               />
+              <FieldHint id="p-kullanici-ipucu">3-30 karakter: küçük harf, rakam, alt çizgi ya da nokta.</FieldHint>
             </div>
-          </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            {saving ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
-          </button>
-        </form>
+            <div>
+              <Label htmlFor="p-sehir">Şehir</Label>
+              <NativeSelect id="p-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
+                {!savedCity && <option value="">Seçilmedi</option>}
+                {cityOptions.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <Button type="submit" variant="ink" disabled={saving}>
+              {saving ? "Kaydediliyor…" : "Kaydet"}
+            </Button>
+          </form>
+        </section>
+
+        <div className="space-y-12">
+          <section aria-labelledby="favoriler">
+            <h2 id="favoriler" className="text-xl font-semibold text-ink">
+              Favorilerin <span className="font-normal tabular-nums text-ink-2">({favorites.length})</span>
+            </h2>
+            {favorites.length === 0 ? (
+              <p className="mt-3 text-ink-2">
+                Henüz favorin yok.{" "}
+                <Link href="/kesfet" className="text-accent underline">
+                  İlanlara göz at
+                </Link>
+              </p>
+            ) : (
+              <ul className="mt-3 border-t border-line">
+                {favorites.map((f) => (
+                  <li key={f.id} className="flex items-center justify-between gap-4 border-b border-line py-3">
+                    <div className="min-w-0">
+                      <Link href={`/ilan/${f.id}`} className="block truncate font-medium text-ink hover:underline">
+                        {f.title}
+                      </Link>
+                      <p className="text-sm tabular-nums text-ink-2">
+                        {cityName(f.city_slug)} · {formatPrice(f.price, f.price_unit)}
+                      </p>
+                    </div>
+                    <Button variant="ghost" size="sm" disabled={busyId === f.id} onClick={() => removeFavorite(f.id)}>
+                      Kaldır
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {(canPublish || ownListings.length > 0) && (
+            <section aria-labelledby="ilanlarim">
+              <h2 id="ilanlarim" className="text-xl font-semibold text-ink">
+                İlanların <span className="font-normal tabular-nums text-ink-2">({ownListings.length})</span>
+              </h2>
+              {ownListings.length === 0 ? (
+                <p className="mt-3 text-ink-2">Henüz ilan vermedin.</p>
+              ) : (
+                <ul className="mt-3 border-t border-line">
+                  {ownListings.map((l) => (
+                    <li key={l.id} className="flex items-center justify-between gap-4 border-b border-line py-3">
+                      <div className="min-w-0">
+                        <Link href={`/ilan/${l.id}`} className="block truncate font-medium text-ink hover:underline">
+                          {l.title}
+                        </Link>
+                        <p className="text-sm text-ink-2">
+                          <span className={l.status === "approved" ? "text-ok" : l.status === "rejected" ? "text-danger" : undefined}>
+                            {STATUS_LABEL[l.status] ?? l.status}
+                          </span>{" "}
+                          · <span className="tabular-nums">{formatPrice(l.price, l.price_unit)}</span>
+                        </p>
+                      </div>
+                      {(l.status === "approved" || l.status === "pending") && (
+                        <Button variant="ghost" size="sm" disabled={busyId === l.id} onClick={() => archiveListing(l.id)}>
+                          Yayından kaldır
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

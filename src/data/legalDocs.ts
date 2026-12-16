@@ -1,3 +1,5 @@
+import { COMPANY } from "@/data/site";
+
 export interface LegalDoc {
   slug: string;
   title: string;
@@ -5,95 +7,120 @@ export interface LegalDoc {
   sections: { heading: string; body: string }[];
 }
 
+const DRAFT_NOTE = {
+  heading: "Taslak hakkında",
+  body: "Bu metin taslaktır. Köşeli parantez içindeki [YER TUTUCU] alanlar şirket bilgileri kesinleşince doldurulacak ve metin bir hukukçu tarafından gözden geçirilecek.",
+};
+
 export const LEGAL_DOCS: Record<string, LegalDoc> = {
   "kullanim-kosullari": {
     slug: "kullanim-kosullari",
     title: "Kullanım koşulları",
-    updatedAt: "15 Aralık 2026",
+    updatedAt: "16 Aralık 2026",
     sections: [
+      DRAFT_NOTE,
       {
-        heading: "1. Platformun Kapsamı",
-        body: "UniRehber, üniversite öğrencileri ile doğrulanmış barınma sağlayıcıları ve işverenleri bir araya getiren bir bilgi ve ilan platformudur. UniRehber, taraflar arasındaki kira veya iş sözleşmelerinin doğrudan tarafı değildir.",
+        heading: "1. Hizmet",
+        body: `ÜniAlo, öğrencilerle ev sahiplerini, apartları ve yurtları buluşturan bir ilan sitesidir. Siteyi ${COMPANY.legalName} işletir. ÜniAlo kira ya da iş sözleşmelerinin tarafı değildir.`,
       },
       {
-        heading: "2. Hesap ve @kullaniciadi Kuralları",
-        body: "Kullanıcılar kayıt sırasında doğru bilgi vermekle ve topluluk kurallarına uygun bir @kullaniciadi seçmekle yükümlüdür. Hakaret, taklit veya yanıltıcı kullanıcı adları yönetim tarafından askıya alınabilir.",
+        heading: "2. Hesap",
+        body: "Hesap açarken doğru bilgi verirsin. Başkasını taklit eden, hakaret içeren ya da yanıltıcı kullanıcı adları kapatılabilir. Şifreni kimseyle paylaşma.",
       },
       {
-        heading: "3. Yayınlayıcı Sorumluluğu",
-        body: "Yalnızca Yayınlayıcı Başvurusu onaylanan hesaplar ilan paylaşabilir. İlan içeriğinin, fiyat bilgisinin ve iletişim bilgilerinin doğruluğundan ilanı yayınlayan kişi veya kurum sorumludur.",
+        heading: "3. İlan verenin sorumluluğu",
+        body: "İlan yalnızca başvurusu onaylanan hesaplarca verilir. İlandaki fiyatın, adresin, fotoğrafın ve iletişim bilgisinin doğru olmasından ilanı veren sorumludur.",
+      },
+      {
+        heading: "4. Yasak kullanım",
+        body: "Sahte ilan, başka bir yerin fotoğrafı, evi göstermeden ön ödeme isteme ve yasa dışı iş teklifi yasaktır. Bu ilanlar kaldırılır, hesap kapatılabilir.",
+      },
+      {
+        heading: "5. İletişim",
+        body: `Bu koşullarla ilgili soruların için: ${COMPANY.email}`,
       },
     ],
   },
   "gizlilik-politikasi": {
     slug: "gizlilik-politikasi",
     title: "Gizlilik politikası",
-    updatedAt: "15 Aralık 2026",
+    updatedAt: "16 Aralık 2026",
     sections: [
+      DRAFT_NOTE,
       {
-        heading: "1. Toplanan Veriler",
-        body: "Kayıt sırasında ad soyad, @kullaniciadi, şehir tercihi ve e-posta adresiniz alınır. E-posta adresiniz diğer kullanıcılara gösterilmez; yalnızca hesap güvenliği ve oturum doğrulaması için kullanılır.",
+        heading: "1. Hangi bilgileri alıyoruz?",
+        body: "Hesap açarken ad soyad, kullanıcı adı, şehir ve e-posta adresini alırız. Yayıncı başvurusunda ayrıca telefon numarası ve kısa açıklama alırız. E-posta adresin diğer kullanıcılara gösterilmez.",
       },
       {
-        heading: "2. Veri Güvenliği",
-        body: "Tüm kullanıcı oturumları ve veritabanı kayıtları Supabase altyapısı üzerinde satır düzeyi güvenlik (RLS) kurallarıyla korunur.",
+        heading: "2. Bilgileri nerede saklıyoruz?",
+        body: "Veriler, barındırma hizmeti aldığımız Supabase altyapısında saklanır. Erişim, veritabanı düzeyinde satır güvenliği kurallarıyla sınırlanır.",
       },
       {
-        heading: "3. Üçüncü Taraflarla Paylaşım",
-        body: "Kişisel verileriniz yasal zorunluluklar dışında üçüncü şahıs veya reklam ağlarıyla satılmaz veya paylaşılmaz.",
+        heading: "3. Kimlerle paylaşıyoruz?",
+        body: "Kişisel verilerini reklam ağlarına satmayız. Yasal zorunluluk olduğunda yetkili kurumlarla paylaşabiliriz. İlan sayfasındaki iletişim adı ve telefon, ilan veren tarafından herkese açık olarak yayımlanır.",
       },
     ],
   },
   kvkk: {
     slug: "kvkk",
     title: "KVKK aydınlatma metni",
-    updatedAt: "15 Aralık 2026",
+    updatedAt: "16 Aralık 2026",
     sections: [
+      DRAFT_NOTE,
       {
-        heading: "1. Veri Sorumlusu",
-        body: "6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca kişisel verileriniz, UniRehber platform hizmetlerinin sunulması amacıyla işlenmektedir.",
+        heading: "1. Veri sorumlusu",
+        body: `6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında veri sorumlusu ${COMPANY.legalName} (adres: ${COMPANY.address}, MERSİS: ${COMPANY.mersis}).`,
       },
       {
-        heading: "2. İşleme Amaçları",
-        body: "Üyelik oluşturma, oturum yönetimi, Yayınlayıcı Başvurularının değerlendirilmesi, ilan güvenliği ve şikayet süreçlerinin yürütülmesi.",
+        heading: "2. Hangi verileri, hangi amaçla işliyoruz?",
+        body: "Kimlik (ad soyad, kullanıcı adı), iletişim (e-posta, telefon) ve işlem güvenliği verilerini; hesap açmak, oturumu yönetmek, yayıncı başvurularını değerlendirmek, ilan güvenliğini sağlamak ve şikayetleri incelemek için işleriz.",
       },
       {
-        heading: "3. İlgili Kişinin Hakları (Madde 11)",
-        body: "KVKK'nın 11. maddesi kapsamında verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini veya silinmesini talep etme hakkına sahipsiniz. Taleplerinizi destek@unirehber.app adresine iletebilirsiniz.",
+        heading: "3. Hukuki sebep",
+        body: "Verileri, sözleşmenin kurulması ve ifası, hukuki yükümlülüğün yerine getirilmesi ve meşru menfaat sebeplerine dayanarak işleriz (KVKK madde 5/2).",
+      },
+      {
+        heading: "4. Aktarım",
+        body: "Veriler, barındırma hizmeti aldığımız Supabase'in sunucularında saklanır. Bu sunucuların yurt dışında bulunması halinde aktarım KVKK madde 9 kapsamında yapılır. [YER TUTUCU: sunucu bölgesi ve aktarım dayanağı]",
+      },
+      {
+        heading: "5. Hakların",
+        body: `KVKK madde 11 kapsamında verilerinin işlenip işlenmediğini öğrenme, düzeltilmesini ya da silinmesini isteme ve itiraz etme hakkın var. Taleplerini ${COMPANY.email} adresine ya da ${COMPANY.kep} KEP adresine iletebilirsin.`,
       },
     ],
   },
   "cerez-politikasi": {
     slug: "cerez-politikasi",
     title: "Çerez politikası",
-    updatedAt: "15 Aralık 2026",
+    updatedAt: "16 Aralık 2026",
     sections: [
+      DRAFT_NOTE,
       {
-        heading: "1. Zorunlu Oturum Çerezleri",
-        body: "UniRehber, hesabınıza giriş yaptığınızda oturumunuzu güvenli şekilde sürdürmek için yalnızca zorunlu kimlik doğrulama çerezlerini (Supabase Auth) kullanır.",
+        heading: "1. Kullandığımız çerezler",
+        body: "Yalnızca giriş yaptığında oturumunu sürdürmek için gerekli olan zorunlu çerezleri kullanırız. Reklam ya da takip çerezi kullanmayız.",
       },
       {
-        heading: "2. Çerez Yönetimi",
-        body: "Tarayıcı ayarlarınızdan çerezleri dilediğiniz zaman silebilir veya engelleyebilirsiniz; ancak zorunlu çerezlerin kapatılması oturum açma işlevini etkileyebilir.",
+        heading: "2. Çerezleri yönetmek",
+        body: "Çerezleri tarayıcı ayarlarından silebilir ya da engelleyebilirsin. Zorunlu çerezleri engellersen giriş yapamazsın.",
       },
     ],
   },
   "ilan-kurallari": {
     slug: "ilan-kurallari",
-    title: "İlan ve güvenlik kuralları",
-    updatedAt: "15 Aralık 2026",
+    title: "İlan kuralları",
+    updatedAt: "16 Aralık 2026",
     sections: [
       {
-        heading: "1. Doğrulanmış Yayınlayıcı Şartı",
-        body: "Platformda ilan paylaşabilmek için Yayınlayıcı Başvurusu yapılması ve yönetici onayından geçilmesi zorunludur.",
+        heading: "1. Kim ilan verebilir?",
+        body: "Başvurusu ekibimizce incelenip onaylanan ev sahipleri, apartlar, yurtlar ve işverenler ilan verebilir.",
       },
       {
-        heading: "2. Yasaklı İçerikler",
-        body: "Gerçeğe aykırı fiyat, başkasına ait mülk/yurt görselleri, ön ödeme/kapora tuzağı içeren ilanlar ve yasa dışı iş teklifleri kesinlikle yasaktır; tespit edildiğinde hesap kalıcı olarak kapatılır.",
+        heading: "2. Yasak olanlar",
+        body: "Gerçeğe aykırı fiyat, başka bir yerin fotoğrafı, evi göstermeden kapora ya da ön ödeme isteme ve yasa dışı iş teklifi yasaktır. Bu ilanlar kaldırılır, tekrarında hesap kapatılır.",
       },
       {
-        heading: "3. Öğrenciler İçin Güvenlik Tavsiyeleri",
-        body: "Evi veya yurdu bizzat görmeden ve resmi sözleşme yapmadan kesinlikle kapora veya ön ödeme göndermeyin. Şüpheli bulduğunuz her ilanı detay sayfasındaki 'Şikayet Et' butonuyla bize bildirin.",
+        heading: "3. Öğrenciler için",
+        body: "Evi görmeden ve sözleşme imzalamadan para gönderme. Şüphelendiğin ilanı ilan sayfasındaki “İlanı bildir” bağlantısıyla bize ilet. Ayrıntılı kontrol listesi Güvenlik sayfasında.",
       },
     ],
   },

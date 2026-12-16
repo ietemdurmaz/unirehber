@@ -11,12 +11,29 @@ export interface CityGuide {
   partTimeHotspots: string[];
 }
 
+// Earlier budget figures had no source; they stay hidden until real data replaces them.
+const BUDGET_PLACEHOLDER = "[YER TUTUCU: kaynağı belli aylık bütçe]";
+
 export const CITY_GUIDES: CityGuide[] = [
+  {
+    slug: "kirsehir",
+    name: "Kırşehir",
+    plateCode: "40",
+    studentBudget: BUDGET_PLACEHOLDER,
+    transportCard: "[YER TUTUCU: şehir içi ulaşım kartı]",
+    popularNeighborhoods: ["Merkez", "Bağbaşı", "Cacabey Yerleşkesi çevresi"],
+    campusTips: [
+      "Kırşehir Ahi Evran Üniversitesi'nin ana yerleşkesi Bağbaşı'ndadır; Cacabey Yerleşkesi şehir merkezine yakındır.",
+      "Ev bakarken hangi yerleşkede okuyacağını netleştir; iki yerleşke arasında yol süresi farklıdır.",
+      "[YER TUTUCU: otobüs hatları ve sefer sıklığı]",
+    ],
+    partTimeHotspots: ["[YER TUTUCU: part-time iş bölgeleri]"],
+  },
   {
     slug: "erzincan",
     name: "Erzincan",
     plateCode: "24",
-    studentBudget: "8.500 ₺ – 13.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "CanKart (Öğrenci İndirimli)",
     popularNeighborhoods: ["İnönü Mah.", "Karaağaç Mah.", "Atatürk Mah.", "Yalnızbağ"],
     campusTips: [
@@ -30,7 +47,7 @@ export const CITY_GUIDES: CityGuide[] = [
     slug: "istanbul",
     name: "İstanbul",
     plateCode: "34",
-    studentBudget: "16.000 ₺ – 28.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "İstanbulkart Öğrenci Abonmanı",
     popularNeighborhoods: ["Beşiktaş", "Kadıköy", "Avcılar", "Üsküdar", "Şişli"],
     campusTips: [
@@ -44,7 +61,7 @@ export const CITY_GUIDES: CityGuide[] = [
     slug: "ankara",
     name: "Ankara",
     plateCode: "06",
-    studentBudget: "13.000 ₺ – 22.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "Ankarakart Öğrenci Abonmanı",
     popularNeighborhoods: ["Bahçelievler", "100. Yıl", "Cebeci", "Beşevler", "Emek"],
     campusTips: [
@@ -58,7 +75,7 @@ export const CITY_GUIDES: CityGuide[] = [
     slug: "manisa",
     name: "Manisa",
     plateCode: "45",
-    studentBudget: "10.000 ₺ – 16.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "Manisa Kart (Öğrenci)",
     popularNeighborhoods: ["Muradiye", "Yunusemre", "Uncubozköy", "Şehzadeler"],
     campusTips: [
@@ -72,7 +89,7 @@ export const CITY_GUIDES: CityGuide[] = [
     slug: "kocaeli",
     name: "Kocaeli",
     plateCode: "41",
-    studentBudget: "12.000 ₺ – 19.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "Kocaeli Kart (Öğrenci)",
     popularNeighborhoods: ["Kabaoğlu", "Umuttepe", "İzmit Merkez", "Yahya Kaptan", "Gebze"],
     campusTips: [
@@ -86,7 +103,7 @@ export const CITY_GUIDES: CityGuide[] = [
     slug: "hakkari",
     name: "Hakkari",
     plateCode: "30",
-    studentBudget: "7.500 ₺ – 12.000 ₺ / ay",
+    studentBudget: BUDGET_PLACEHOLDER,
     transportCard: "Belediye Ulaşım & Kampüs Servisleri",
     popularNeighborhoods: ["Bulak Mah.", "Pehlivan Mah.", "Cumhuriyet Cad.", "Merkez"],
     campusTips: [

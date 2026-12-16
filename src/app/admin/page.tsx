@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatPrice } from "@/data/pilotData";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input, NativeSelect, Textarea } from "@/components/ui/input";
+import { PILOT_CITIES, formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, validatePrice } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
@@ -71,6 +74,28 @@ type MutationResult = PromiseLike<{ data: unknown[] | null; error: unknown }>;
 const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "student"];
 
 type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "cities";
+
+const LISTING_STATUS: Record<AdminListingRow["status"], string> = {
+  pending: "Onay bekliyor",
+  approved: "Yayında",
+  rejected: "Reddedildi",
+  archived: "Arşivde",
+};
+const APP_STATUS: Record<ApplicationRow["status"], string> = {
+  pending: "Bekliyor",
+  approved: "Onaylandı",
+  rejected: "Reddedildi",
+};
+const APPLICANT_LABEL: Record<string, string> = {
+  "ev-sahibi": "Ev sahibi",
+  "yurt-isletmesi": "Apart / yurt",
+  isveren: "İşveren",
+  "kampus-temsilcisi": "Kampüs temsilcisi",
+};
+const cityName = (slug: string | null) =>
+  slug ? (PILOT_CITIES.find((c) => c.slug === slug)?.name ?? slug) : "—";
+const confirmDelete = (what: string) =>
+  window.confirm(`${what} kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?`);
 
 export default function AdminPage() {
   const [authState, setAuthState] = useState<
@@ -241,7 +266,7 @@ export default function AdminPage() {
         setListings((prev) =>
           prev.map((item) => (item.id === listingId ? { ...item, status } : item))
         ),
-      `İlan durumu güncellendi: ${status}`
+      `İlan durumu: ${LISTING_STATUS[status]}`
     );
 
   const handleSaveListingEdit = (listingId: string) => {
@@ -271,6 +296,7 @@ export default function AdminPage() {
   };
 
   const handleDeleteListing = (listingId: string) =>
+    confirmDelete("İlan") &&
     mutate(
       () => createClient().from("listings").delete().eq("id", listingId).select("id"),
       () => setListings((prev) => prev.filter((item) => item.id !== listingId)),
@@ -315,6 +341,7 @@ export default function AdminPage() {
   };
 
   const handleDeleteApplication = (appId: string) =>
+    confirmDelete("Başvuru") &&
     mutate(
       () => createClient().from("publisher_applications").delete().eq("id", appId).select("id"),
       () => setApplications((prev) => prev.filter((a) => a.id !== appId)),
@@ -322,6 +349,7 @@ export default function AdminPage() {
     );
 
   const handleDeleteReview = (reviewId: string) =>
+    confirmDelete("Yorum") &&
     mutate(
       () => createClient().from("reviews").delete().eq("id", reviewId).select("id"),
       () => setReviews((prev) => prev.filter((r) => r.id !== reviewId)),
@@ -344,6 +372,7 @@ export default function AdminPage() {
     );
 
   const handleDeleteReport = (reportId: string) =>
+    confirmDelete("Şikayet kaydı") &&
     mutate(
       () => createClient().from("listing_reports").delete().eq("id", reportId).select("id"),
       () => setReports((prev) => prev.filter((r) => r.id !== reportId)),
@@ -400,41 +429,31 @@ export default function AdminPage() {
 
   if (authState === "loading") {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-md items-center justify-center px-4">
-        <p className="text-sm text-slate-500">Yetki kontrol ediliyor...</p>
-      </div>
+      <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-ink-2 sm:px-6">
+        Yetki kontrol ediliyor…
+      </p>
     );
   }
 
   if (authState === "unauthenticated" || authState === "forbidden") {
     return (
-      <div className="mx-auto flex min-h-[65vh] max-w-md items-center px-4 py-12">
-        <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-lg font-bold text-rose-600">
-            403
-          </div>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">Yetkisiz Erişim</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {authState === "unauthenticated"
-              ? "Yönetim paneline erişmek için yetkili bir hesapla oturum açmalısın."
-              : `Mevcut rolün (${ROLE_HIERARCHY[currentRole].label}) yönetim paneli için yeterli değil.`}
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            {authState === "unauthenticated" && (
-              <Link
-                href="/giris"
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
-              >
-                Giriş Yap
-              </Link>
-            )}
-            <Link
-              href="/"
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700"
-            >
-              Ana Sayfaya Dön
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h1 className="text-3xl font-bold text-ink">Bu sayfaya erişimin yok</h1>
+        <p className="mt-3 max-w-xl text-lg text-ink-2">
+          {authState === "unauthenticated"
+            ? "Yönetim paneli için yetkili bir hesapla giriş yap."
+            : `Rolün (${ROLE_HIERARCHY[currentRole].label}) yönetim paneli için yeterli değil.`}
+        </p>
+        {loadError && <Alert tone="error" className="mt-4 max-w-xl">{loadError}</Alert>}
+        <div className="mt-6 flex gap-2">
+          {authState === "unauthenticated" && (
+            <Link href="/giris?next=%2Fadmin" className={buttonVariants()}>
+              Giriş yap
             </Link>
-          </div>
+          )}
+          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+            Ana sayfa
+          </Link>
         </div>
       </div>
     );
@@ -442,479 +461,366 @@ export default function AdminPage() {
 
   const filteredUsers = users.filter((u) => {
     if (!userSearch.trim()) return true;
-    const q = userSearch.trim().toLowerCase();
+    const q = userSearch.trim().toLocaleLowerCase("tr-TR");
     return `${u.username ?? ""} ${u.full_name} ${u.city_slug ?? ""} ${u.role}`
-      .toLowerCase()
+      .toLocaleLowerCase("tr-TR")
       .includes(q);
   });
 
+  const pendingApps = applications.filter((a) => a.status === "pending").length;
+  const pendingListings = listings.filter((l) => l.status === "pending").length;
+  const openReports = reports.filter((r) => r.status === "open").length;
+
+  const TABS: [AdminTab, string, number][] = [
+    ["applications", "Başvurular", pendingApps],
+    ["listings", "İlanlar", pendingListings],
+    ["reports", "Şikayetler", openReports],
+    ["reviews", "Yorumlar", 0],
+    ["users", "Kullanıcılar", 0],
+    ["cities", "Şehirler", 0],
+  ];
+
+  const row = "flex flex-col gap-3 border-b border-line py-4 sm:flex-row sm:items-start sm:justify-between";
+  const empty = (text: string) => <p className="border-b border-line py-10 text-ink-2">{text}</p>;
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span
-            className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${ROLE_HIERARCHY[currentRole].badgeClass}`}
-          >
-            {ROLE_HIERARCHY[currentRole].label} Oturumu
-          </span>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-            Tam Yetkili Yönetim Merkezi
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Başvurular, ilanlar, kullanıcılar, yorumlar, şikayetler ve pilot şehirlerin tüm
-            denetimi.
-          </p>
+          <h1 className="text-3xl font-bold text-ink">Yönetim</h1>
+          <p className="mt-1 text-ink-2">{ROLE_HIERARCHY[currentRole].label} olarak giriş yaptın.</p>
         </div>
-
-        <Link
-          href="/ilan-ekle"
-          className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700"
-        >
-          + Yeni İlan Ekle
+        <Link href="/ilan-ekle" className={buttonVariants({ variant: "outline" })}>
+          Yeni ilan ekle
         </Link>
-      </div>
+      </header>
 
-      {loadError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700"
-        >
-          {loadError}
-        </div>
-      )}
+      {loadError && <Alert tone="error" className="mt-6">{loadError}</Alert>}
+      {actionMsg && <Alert tone="info" className="mt-6">{actionMsg}</Alert>}
 
-      {actionMsg && (
-        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">
-          {actionMsg}
-        </div>
-      )}
-
-      {/* Sekmeler */}
-      <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {(
-          [
-            ["applications", `Başvurular (${applications.length})`],
-            ["listings", `İlanlar (${listings.length})`],
-            ["users", `Kullanıcılar (${users.length})`],
-            ["reviews", `Yorumlar (${reviews.length})`],
-            ["reports", `Şikayetler (${reports.length})`],
-            ["cities", `Pilot Şehirler (${cities.length})`],
-          ] as [AdminTab, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setActiveTab(key)}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
-              activeTab === key
-                ? "bg-blue-600 text-white"
-                : "bg-white text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* 1. Yayınlayıcı Başvuruları */}
-      {activeTab === "applications" && (
-        <section className="mt-6 space-y-3">
-          {applications.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Henüz Yayınlayıcı Başvurusu bulunmuyor.
-            </div>
-          ) : (
-            applications.map((app) => (
-              <div
-                key={app.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center"
+      <nav aria-label="Yönetim bölümleri" className="mt-8 overflow-x-auto border-b border-line">
+        <ul className="flex min-w-max gap-1">
+          {TABS.map(([key, label, badge]) => (
+            <li key={key}>
+              <button
+                type="button"
+                onClick={() => setActiveTab(key)}
+                aria-pressed={activeTab === key}
+                className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-[15px] ${
+                  activeTab === key ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink"
+                }`}
               >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700">
-                      {app.applicant_type}
-                    </span>
-                    <span className="capitalize text-slate-500">{app.city_slug}</span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                      {app.status}
-                    </span>
-                  </div>
-                  <h3 className="mt-1.5 font-bold text-slate-900">
-                    {app.organization_name}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-600">{app.note}</p>
-                  <p className="mt-1 text-xs text-slate-400">Tel: {app.phone}</p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {/* Decisions are final in the DB (pending only); a settled application can be deleted. */}
-                  {app.status === "pending" && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleApplicationDecision(app, "approved")}
-                        className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                      >
-                        Onayla (Yayınlayıcı Yap)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApplicationDecision(app, "rejected")}
-                        className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Reddet
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteApplication(app.id)}
-                    className="rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                  >
-                    Sil
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </section>
-      )}
-
-      {/* 2. İlan Yönetimi (Onayla / Reddet / Arşivle / Düzenle / Sil) */}
-      {activeTab === "listings" && (
-        <section className="mt-6 space-y-3">
-          {listings.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Veritabanında henüz ilan yok.
-            </div>
-          ) : (
-            listings.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5"
-              >
-                {editingId === item.id ? (
-                  <div className="space-y-3">
-                    <input
-                      type="text"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
-                    />
-                    <input
-                      type="number"
-                      value={editPrice}
-                      onChange={(e) => setEditPrice(e.target.value)}
-                      className="w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    />
-                    <textarea
-                      rows={3}
-                      value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSaveListingEdit(item.id)}
-                        disabled={busy}
-                        className="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white"
-                      >
-                        Kaydet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="rounded-xl border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600"
-                      >
-                        Vazgeç
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="capitalize text-slate-500">
-                          {item.city_slug} · {item.sub_category}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-semibold ${
-                            item.status === "approved"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : item.status === "rejected"
-                              ? "bg-rose-50 text-rose-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </div>
-                      <h3 className="mt-1 font-bold text-slate-900">{item.title}</h3>
-                      <p className="text-xs text-slate-500">
-                        {item.university} · {formatPrice(item.price, item.price_unit)}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleListingStatus(item.id, "approved")}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        Onayla
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleListingStatus(item.id, "archived")}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                      >
-                        Arşivle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(item.id);
-                          setEditTitle(item.title);
-                          setEditPrice(String(item.price));
-                          setEditDescription(item.description);
-                        }}
-                        className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"
-                      >
-                        Düzenle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteListing(item.id)}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
-                      >
-                        Sil
-                      </button>
-                    </div>
-                  </div>
+                {label}
+                {badge > 0 && (
+                  <span className="rounded bg-ink px-1.5 text-xs tabular-nums text-white">
+                    {badge}
+                    <span className="sr-only"> bekleyen</span>
+                  </span>
                 )}
-              </div>
-            ))
-          )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {activeTab === "applications" && (
+        <section aria-label="Yayıncı başvuruları" className="mt-2">
+          {applications.length === 0
+            ? empty("Henüz başvuru yok.")
+            : applications.map((app) => (
+                <div key={app.id} className={row}>
+                  <div className="min-w-0">
+                    <p className="text-sm text-ink-2">
+                      {APPLICANT_LABEL[app.applicant_type] ?? app.applicant_type} · {cityName(app.city_slug)} ·{" "}
+                      <span className={app.status === "approved" ? "text-ok" : app.status === "rejected" ? "text-danger" : "text-ink"}>
+                        {APP_STATUS[app.status]}
+                      </span>
+                    </p>
+                    <h3 className="mt-0.5 text-lg font-semibold text-ink">{app.organization_name}</h3>
+                    <p className="mt-1 max-w-prose whitespace-pre-line text-[15px] text-ink-2">{app.note}</p>
+                    <p className="mt-1 text-sm tabular-nums text-ink-2">Telefon: {app.phone}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {/* Decisions are final in the DB (pending only); a settled application can be deleted. */}
+                    {app.status === "pending" && (
+                      <>
+                        <Button size="sm" disabled={busy} onClick={() => handleApplicationDecision(app, "approved")}>
+                          Onayla
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => handleApplicationDecision(app, "rejected")}>
+                          Reddet
+                        </Button>
+                      </>
+                    )}
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteApplication(app.id)}>
+                      Sil
+                    </Button>
+                  </div>
+                </div>
+              ))}
         </section>
       )}
 
-      {/* 3. Kullanıcılar & Roller */}
+      {activeTab === "listings" && (
+        <section aria-label="İlanlar" className="mt-2">
+          {listings.length === 0
+            ? empty("Henüz ilan yok.")
+            : listings.map((item) => (
+                <div key={item.id} className="border-b border-line py-4">
+                  {editingId === item.id ? (
+                    <div className="grid max-w-2xl gap-3">
+                      <label className="text-sm font-medium text-ink" htmlFor={`e-baslik-${item.id}`}>Başlık</label>
+                      <Input id={`e-baslik-${item.id}`} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                      <label className="text-sm font-medium text-ink" htmlFor={`e-ucret-${item.id}`}>Ücret (₺)</label>
+                      <Input
+                        id={`e-ucret-${item.id}`}
+                        type="number"
+                        inputMode="numeric"
+                        value={editPrice}
+                        onChange={(e) => setEditPrice(e.target.value)}
+                        className="w-40 tabular-nums"
+                      />
+                      <label className="text-sm font-medium text-ink" htmlFor={`e-aciklama-${item.id}`}>Açıklama</label>
+                      <Textarea
+                        id={`e-aciklama-${item.id}`}
+                        rows={4}
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" disabled={busy} onClick={() => handleSaveListingEdit(item.id)}>
+                          Kaydet
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                          Vazgeç
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-sm text-ink-2">
+                          {cityName(item.city_slug)} · {item.sub_category} ·{" "}
+                          <span className={item.status === "approved" ? "text-ok" : item.status === "rejected" ? "text-danger" : "text-ink"}>
+                            {LISTING_STATUS[item.status]}
+                          </span>
+                        </p>
+                        <h3 className="mt-0.5 text-lg font-semibold text-ink">
+                          <Link href={`/ilan/${item.id}`} className="hover:underline">
+                            {item.title}
+                          </Link>
+                        </h3>
+                        <p className="text-sm text-ink-2">
+                          {item.university} · <span className="tabular-nums">{formatPrice(item.price, item.price_unit)}</span>
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {item.status !== "approved" && (
+                          <Button size="sm" disabled={busy} onClick={() => handleListingStatus(item.id, "approved")}>
+                            Onayla
+                          </Button>
+                        )}
+                        {item.status === "pending" && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => handleListingStatus(item.id, "rejected")}>
+                            Reddet
+                          </Button>
+                        )}
+                        {item.status !== "archived" && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => handleListingStatus(item.id, "archived")}>
+                            Arşivle
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setEditTitle(item.title);
+                            setEditPrice(String(item.price));
+                            setEditDescription(item.description);
+                          }}
+                        >
+                          Düzenle
+                        </Button>
+                        <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteListing(item.id)}>
+                          Sil
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+        </section>
+      )}
+
       {activeTab === "users" && (
-        <section className="mt-6">
-          <input
-            type="text"
+        <section aria-label="Kullanıcılar" className="mt-6">
+          <label htmlFor="kullanici-ara" className="sr-only">
+            Kullanıcı ara
+          </label>
+          <Input
+            id="kullanici-ara"
+            type="search"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
-            placeholder="Kullanıcı adı, isim, şehir veya rol ara..."
-            className="mb-4 w-full max-w-sm rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            placeholder="Kullanıcı adı, isim, şehir ya da rol"
+            className="mb-4 max-w-sm"
           />
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Kullanıcı</th>
-                  <th className="px-4 py-3 font-medium">Şehir</th>
-                  <th className="px-4 py-3 font-medium">Rol</th>
-                  <th className="px-4 py-3 font-medium">Yetki Değiştir</th>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-left text-[15px]">
+              <thead>
+                <tr className="border-b border-ink text-sm text-ink-2">
+                  <th scope="col" className="py-2 pr-4 font-medium">Kullanıcı</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Şehir</th>
+                  <th scope="col" className="py-2 font-medium">Rol</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((user) => {
-                  const roleInfo = ROLE_HIERARCHY[user.role] ?? ROLE_HIERARCHY.student;
-                  return (
-                    <tr key={user.id}>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">
-                          {user.username ? `@${user.username}` : user.full_name || "Üye"}
-                        </p>
-                        <p className="text-xs text-slate-500">{user.full_name}</p>
-                      </td>
-                      <td className="px-4 py-3 capitalize text-slate-600">
-                        {user.city_slug || "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleInfo.badgeClass}`}
-                        >
-                          {roleInfo.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <select
-                          value={user.role}
-                          onChange={(e) =>
-                            handleRoleChange(user.id, e.target.value as UserRole)
-                          }
-                          disabled={
-                            user.role === "founder" ||
-                            !hasMinimumRole(currentRole, "admin") ||
-                            (currentRole !== "founder" && user.role === "admin")
-                          }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 disabled:bg-slate-100 disabled:text-slate-400"
-                        >
-                          {/* Only a founder may grant founder (DB enforces it too). */}
-                          {ROLE_ORDER.filter(
-                            (r) => r !== "founder" || currentRole === "founder" || user.role === "founder"
-                          ).map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_HIERARCHY[r].label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
+              <tbody>
+                {filteredUsers.map((user) => (
+                  <tr key={user.id} className="border-b border-line">
+                    <td className="py-3 pr-4">
+                      <p className="font-medium text-ink">{user.username ? `@${user.username}` : user.full_name || "Üye"}</p>
+                      <p className="text-sm text-ink-2">{user.full_name}</p>
+                    </td>
+                    <td className="py-3 pr-4 text-ink-2">{cityName(user.city_slug)}</td>
+                    <td className="py-3">
+                      <label htmlFor={`rol-${user.id}`} className="sr-only">
+                        {user.username ?? user.full_name} rolü
+                      </label>
+                      <NativeSelect
+                        id={`rol-${user.id}`}
+                        value={user.role}
+                        onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
+                        disabled={
+                          busy ||
+                          user.role === "founder" ||
+                          !hasMinimumRole(currentRole, "admin") ||
+                          (currentRole !== "founder" && user.role === "admin")
+                        }
+                        className="h-9 w-44 text-sm"
+                      >
+                        {/* Only a founder may grant founder (DB enforces it too). */}
+                        {ROLE_ORDER.filter(
+                          (r) => r !== "founder" || currentRole === "founder" || user.role === "founder"
+                        ).map((r) => (
+                          <option key={r} value={r}>
+                            {ROLE_HIERARCHY[r].label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+            {filteredUsers.length === 0 && empty("Aramaya uyan kullanıcı yok.")}
           </div>
         </section>
       )}
 
-      {/* 4. Yorum Moderasyonu */}
       {activeTab === "reviews" && (
-        <section className="mt-6 space-y-3">
-          {reviews.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Henüz öğrenci yorumu yok.
-            </div>
-          ) : (
-            reviews.map((rev) => (
-              <div
-                key={rev.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <span className="text-xs font-bold text-amber-600">
-                    {"★".repeat(rev.rating)} ({rev.rating}/5)
-                  </span>
-                  <p className="mt-1 text-sm text-slate-800">{rev.comment}</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    İlan: {rev.listing_id} ·{" "}
-                    {new Date(rev.created_at).toLocaleDateString("tr-TR")}
-                  </p>
+        <section aria-label="Yorumlar" className="mt-2">
+          {reviews.length === 0
+            ? empty("Henüz yorum yok.")
+            : reviews.map((rev) => (
+                <div key={rev.id} className={row}>
+                  <div className="min-w-0">
+                    <p className="text-sm tabular-nums text-ink-2">
+                      Puan {rev.rating}/5 · {new Date(rev.created_at).toLocaleDateString("tr-TR")} ·{" "}
+                      <Link href={`/ilan/${rev.listing_id}`} className="underline">
+                        İlanı aç
+                      </Link>
+                    </p>
+                    <p className="mt-1 max-w-prose text-[15px] text-ink">{rev.comment}</p>
+                  </div>
+                  <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteReview(rev.id)}>
+                    Yorumu sil
+                  </Button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteReview(rev.id)}
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700"
-                >
-                  Yorumu Sil
-                </button>
-              </div>
-            ))
-          )}
+              ))}
         </section>
       )}
 
-      {/* 5. Şikayetler */}
       {activeTab === "reports" && (
-        <section className="mt-6 space-y-3">
-          {reports.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Açık şikayet bulunmuyor.
-            </div>
-          ) : (
-            reports.map((rep) => (
-              <div
-                key={rep.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <span className="text-xs font-semibold text-rose-600">
-                    İlan ID: {rep.listing_id} · {rep.status}
-                  </span>
-                  <p className="mt-1 text-sm text-slate-800">{rep.reason}</p>
+        <section aria-label="Şikayetler" className="mt-2">
+          {reports.length === 0
+            ? empty("Şikayet yok.")
+            : reports.map((rep) => (
+                <div key={rep.id} className={row}>
+                  <div className="min-w-0">
+                    <p className="text-sm text-ink-2">
+                      <span className={rep.status === "open" ? "text-danger" : "text-ok"}>
+                        {rep.status === "open" ? "Açık" : "Çözüldü"}
+                      </span>{" "}
+                      · {new Date(rep.created_at).toLocaleDateString("tr-TR")} ·{" "}
+                      <Link href={`/ilan/${rep.listing_id}`} className="underline">
+                        İlanı aç
+                      </Link>
+                    </p>
+                    <p className="mt-1 max-w-prose text-[15px] text-ink">{rep.reason}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {rep.status === "open" && (
+                      <Button size="sm" disabled={busy} onClick={() => handleResolveReport(rep.id)}>
+                        Çözüldü
+                      </Button>
+                    )}
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => handleDeleteReport(rep.id)}>
+                      Sil
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  {rep.status === "open" && (
-                    <button
-                      type="button"
-                      onClick={() => handleResolveReport(rep.id)}
-                      className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Çözüldü İşaretle
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteReport(rep.id)}
-                    className="rounded-xl border border-rose-200 px-3.5 py-1.5 text-xs font-semibold text-rose-600"
-                  >
-                    Sil
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
+              ))}
         </section>
       )}
 
-      {/* 6. Pilot Şehir Yönetimi */}
       {activeTab === "cities" && (
-        <section className="mt-6 space-y-6">
+        <section aria-label="Şehirler" className="mt-6 space-y-6">
           {hasMinimumRole(currentRole, "admin") && (
-            <form
-              onSubmit={handleAddCity}
-              className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4"
-            >
-              <input
-                required
-                type="text"
-                value={newCityName}
-                onChange={(e) => setNewCityName(e.target.value)}
-                placeholder="Yeni şehir adı (Örn: Eskişehir)"
-                className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-              />
-              <input
-                required
-                type="text"
-                value={newCityPlate}
-                onChange={(e) => setNewCityPlate(e.target.value)}
-                placeholder="Plaka (Örn: 26)"
-                className="w-32 rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-              >
-                + Pilot Şehir Ekle
-              </button>
+            <form onSubmit={handleAddCity} className="flex max-w-2xl flex-wrap items-end gap-3">
+              <div className="min-w-48 flex-1">
+                <label htmlFor="yeni-sehir" className="mb-1.5 block text-sm font-medium text-ink">
+                  Yeni şehir
+                </label>
+                <Input id="yeni-sehir" value={newCityName} onChange={(e) => setNewCityName(e.target.value)} placeholder="Örnek: Eskişehir" />
+              </div>
+              <div className="w-28">
+                <label htmlFor="yeni-plaka" className="mb-1.5 block text-sm font-medium text-ink">
+                  Plaka
+                </label>
+                <Input
+                  id="yeni-plaka"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={newCityPlate}
+                  onChange={(e) => setNewCityPlate(e.target.value)}
+                  placeholder="26"
+                  className="tabular-nums"
+                />
+              </div>
+              <Button type="submit" disabled={busy}>
+                Şehir ekle
+              </Button>
             </form>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="border-t border-line">
             {cities.map((city) => (
-              <div
-                key={city.slug}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4"
-              >
-                <div>
-                  <p className="font-bold text-slate-900">
-                    {city.plate_code} · {city.name}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {city.is_active ? "Aktif Pilot Şehir" : "Pasif"}
-                  </p>
-                </div>
-                {hasMinimumRole(currentRole, "admin") && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleCity(city)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      city.is_active
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
+              <li key={city.slug} className="flex items-center justify-between gap-4 border-b border-line py-3">
+                <p className="text-ink">
+                  <span className="tabular-nums text-ink-2">{city.plate_code}</span> {city.name}{" "}
+                  <span className={city.is_active ? "text-sm text-ok" : "text-sm text-ink-2"}>
                     {city.is_active ? "Aktif" : "Pasif"}
-                  </button>
+                  </span>
+                </p>
+                {hasMinimumRole(currentRole, "admin") && (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => handleToggleCity(city)}>
+                    {city.is_active ? "Pasif yap" : "Aktif yap"}
+                  </Button>
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </div>
