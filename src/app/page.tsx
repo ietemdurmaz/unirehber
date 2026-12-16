@@ -12,7 +12,7 @@ import { Listing } from "@/types/listing";
 const CHECKS = [
   {
     title: "Öğrenci e-postası kontrolü",
-    body: "Öğrencinin .edu.tr adresini doğrulayan kontrolü hazırlıyoruz. Bu kontrol şu an devrede değil; bu yüzden hiçbir ilanda “doğrulandı” yazısı görmezsin.",
+    body: "Hesap sahibi üniversitenin .edu.tr adresini onaylarsa ilanında “.edu.tr doğrulamalı” yazar. İşareti sistem verir; kimse elle ekleyemez. İşaret yalnızca e-posta adresini gösterir, kimliği değil.",
   },
   {
     title: "İlan ve adres teyidi",
@@ -35,7 +35,7 @@ const FAQS = [
   },
   {
     q: "Hangi şehirlerdesiniz?",
-    a: "Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
+    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
   },
   {
     q: "Kapora istenirse ne yapmalıyım?",
@@ -100,8 +100,7 @@ async function LatestListings() {
         </dl>
       </div>
       <p className="mt-3 text-sm text-ink-2">
-        İlan sahibi .edu.tr adresini doğruladığında satırda “.edu.tr doğrulamalı” yazacak. Bu kontrol
-        henüz devrede değil.
+        İlan sahibi .edu.tr adresini onayladıysa satırda “.edu.tr doğrulamalı” yazar.
       </p>
     </>
   );

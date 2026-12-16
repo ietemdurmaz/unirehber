@@ -14,8 +14,6 @@ export const PILOT_CITIES: PilotCity[] = [
       },
     ],
     tagline: "Merkez ve Bağbaşı çevresinde öğrenci evi ve oda",
-    // shortcut: no `cities` row in the live DB yet; drop this flag once migration v6 has run.
-    inCitiesTable: false,
   },
   {
     slug: "erzincan",
@@ -84,9 +82,6 @@ export const PILOT_CITIES: PilotCity[] = [
     tagline: "Zeynel Bey yerleşkesi ve şehir merkezi",
   },
 ];
-
-/** Cities that exist in the `cities` table, so city_slug writes will not fail the foreign key. */
-export const WRITABLE_CITIES = PILOT_CITIES.filter((c) => c.inCitiesTable !== false);
 
 export function getCityBySlug(slug?: string): PilotCity | undefined {
   if (!slug) return undefined;

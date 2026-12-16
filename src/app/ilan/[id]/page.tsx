@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PhotoSlot } from "@/app/_ui/PageIntro";
+import { travelText, yesNo } from "@/components/ListingCard";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { buttonVariants } from "@/components/ui/button";
 import { formatPrice } from "@/data/pilotData";
@@ -13,7 +14,14 @@ import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { truncateDescription } from "@/lib/seo";
 import { isUuid } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
-import { Listing } from "@/types/listing";
+import { Listing, RoommatePreference } from "@/types/listing";
+
+const ASK = "Belirtilmedi, ilan sahibine sor";
+const ROOMMATE_LABEL: Record<RoommatePreference, string> = {
+  kadin: "Kadın",
+  erkek: "Erkek",
+  farketmez: "Fark etmez",
+};
 
 interface IlanDetayPageProps {
   params: Promise<{ id: string }>;
@@ -92,13 +100,22 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
     ["Tür", [TYPE_LABELS[listingType(listing)], listing.subCategory].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")],
     ["Yer", [listing.district, listing.cityName].filter(Boolean).join(", ")],
     ["Kampüs", listing.university],
-    ["Kampüse ulaşım", listing.distanceToCampus || "Belirtilmedi"],
+    ["Kampüse ulaşım", travelText(listing) || "Belirtilmedi"],
     ...(isHousing
       ? ([
-          ["Faturalar", "Belirtilmedi, ilan sahibine sor"],
-          ["Eşya", "Belirtilmedi, ilan sahibine sor"],
+          ["Faturalar", yesNo(listing.billsIncluded, "Kiraya dahil", "Kiraya dahil değil") ?? ASK],
+          ["Eşya", yesNo(listing.furnished, "Eşyalı", "Eşyasız") ?? ASK],
+          ["Ev arkadaşı", listing.roommatePreference ? ROOMMATE_LABEL[listing.roommatePreference] : ASK],
         ] as [string, React.ReactNode][])
       : []),
+    [
+      "İlan sahibi",
+      listing.ownerEduVerified ? (
+        <span className="text-ok">.edu.tr doğrulamalı</span>
+      ) : (
+        ".edu.tr doğrulaması yok"
+      ),
+    ],
     ["Yayın tarihi", listing.postedAt],
   ];
 

@@ -18,6 +18,9 @@ export interface ListingFilters {
   universityName: string | null;
   type: TypeFilter;
   maxPrice: number | null; // monthly rent ceiling in TL
+  maxTravel: number | null; // minutes to campus
+  furnished: "all" | "evet" | "hayir";
+  roommate: "all" | "kadin" | "erkek";
   query: string;
   sort: SortOrder;
 }
@@ -34,6 +37,9 @@ type FilterableListing = Pick<
   | "summary"
   | "district"
   | "cityName"
+  | "travelMinutes"
+  | "furnished"
+  | "roommatePreference"
 >;
 
 const LETTER = "a-zçğıöşü";
@@ -78,6 +84,18 @@ export function filterListings<T extends FilterableListing>(
     if (filters.maxPrice !== null && (item.priceUnit !== "ay" || item.price > filters.maxPrice)) {
       return false;
     }
+    // Unstated travel time / furniture never matches an active filter: we cannot promise it.
+    if (filters.maxTravel !== null && (item.travelMinutes === null || item.travelMinutes > filters.maxTravel)) {
+      return false;
+    }
+    if (filters.furnished !== "all" && item.furnished !== (filters.furnished === "evet")) return false;
+    if (
+      filters.roommate !== "all" &&
+      item.roommatePreference !== filters.roommate &&
+      item.roommatePreference !== "farketmez"
+    ) {
+      return false;
+    }
     if (q) {
       const haystack =
         `${item.title} ${item.summary} ${item.university} ${item.district} ${item.subCategory} ${item.cityName}`.toLocaleLowerCase(
@@ -91,4 +109,11 @@ export function filterListings<T extends FilterableListing>(
   if (filters.sort === "price-asc") return out.sort((a, b) => a.price - b.price);
   if (filters.sort === "price-desc") return out.sort((a, b) => b.price - a.price);
   return out;
+}
+
+/** Whole minutes 1-180 from a query param, or null. */
+export function parseMaxTravel(raw: unknown): number | null {
+  if (typeof raw !== "string") return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 1 && value <= 180 ? value : null;
 }

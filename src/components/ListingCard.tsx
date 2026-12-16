@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PhotoSlot } from "@/app/_ui/PageIntro";
 import { formatPrice } from "@/data/pilotData";
 import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
+import { formatTravel } from "@/lib/validation";
 import { Listing } from "@/types/listing";
 
 const COLS =
@@ -35,6 +36,17 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 const UNKNOWN = <span className="text-ink-3">Belirtilmedi</span>;
 
+/** Travel time from the structured columns, else the older free-text field. */
+export function travelText(listing: Listing): string {
+  if (listing.travelMinutes !== null && listing.travelMode !== null) {
+    return formatTravel(listing.travelMinutes, listing.travelMode);
+  }
+  return listing.distanceToCampus;
+}
+
+export const yesNo = (value: boolean | null, yes: string, no: string) =>
+  value === null ? null : value ? yes : no;
+
 export function ListingRow({ listing }: { listing: Listing }) {
   const place = [listing.district, listing.cityName].filter(Boolean).join(", ");
   const type = TYPE_LABELS[listingType(listing)];
@@ -57,6 +69,7 @@ export function ListingRow({ listing }: { listing: Listing }) {
           </Link>
         </h3>
         {listing.university && <p className="mt-0.5 truncate text-sm text-ink-2">{listing.university}</p>}
+        {listing.ownerEduVerified && <p className="mt-1 text-sm text-ok">.edu.tr doğrulamalı</p>}
       </div>
 
       <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[15px] sm:grid-cols-4 xl:contents">
@@ -67,10 +80,14 @@ export function ListingRow({ listing }: { listing: Listing }) {
           </dd>
         </div>
         <Fact label="Kampüse">
-          <span className="tabular-nums">{listing.distanceToCampus || "Belirtilmedi"}</span>
+          <span className="tabular-nums">{travelText(listing) || UNKNOWN}</span>
         </Fact>
-        <Fact label="Faturalar">{isHousing ? UNKNOWN : "—"}</Fact>
-        <Fact label="Eşya">{isHousing ? UNKNOWN : "—"}</Fact>
+        <Fact label="Faturalar">
+          {isHousing ? (yesNo(listing.billsIncluded, "Dahil", "Hariç") ?? UNKNOWN) : "—"}
+        </Fact>
+        <Fact label="Eşya">
+          {isHousing ? (yesNo(listing.furnished, "Eşyalı", "Eşyasız") ?? UNKNOWN) : "—"}
+        </Fact>
       </dl>
     </li>
   );

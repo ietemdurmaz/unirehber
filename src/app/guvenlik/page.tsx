@@ -42,11 +42,11 @@ export default function GuvenlikPage() {
               .edu.tr doğrulaması
             </h2>
             <p className="mt-3 inline-block rounded border border-line-strong px-2 py-1 text-sm text-ink">
-              Durum: henüz devrede değil
+              Durum: devrede
             </p>
             <p className="mt-3 leading-relaxed text-ink-2">
-              Bu kontrol hazır olana kadar sitede hiçbir hesapta ya da ilanda doğrulama işareti
-              görünmez.
+              İşaret yalnızca onaylı bir .edu.tr e-posta adresine sahip olunduğunu gösterir. Kimliği,
+              öğrenciliğin sürdüğünü ya da evin durumunu kanıtlamaz.
             </p>
           </div>
           <ol className="border-t border-line">
@@ -95,11 +95,11 @@ export default function GuvenlikPage() {
               sahipleri, apartlar ve yurtlar verir.
             </p>
             <p>
-              Pilot sürümdeyiz. Şu an{" "}
+              Pilot sürümdeyiz. İlk örnek şehrimiz Kırşehir; ayrıca{" "}
               {PILOT_CITIES.filter((c) => c.slug !== "kirsehir")
                 .map((c) => c.name)
                 .join(", ")}{" "}
-              şehirlerinde ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Uydurma ilan yayınlamıyoruz.
+              şehirlerinde ilan kabul ediyoruz. Uydurma ilan yayınlamıyoruz.
             </p>
             <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-line pt-4 text-[15px]">
               <dt>Şirket</dt>

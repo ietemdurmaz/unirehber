@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
-import { PILOT_CITIES, WRITABLE_CITIES, formatPrice } from "@/data/pilotData";
+import { PILOT_CITIES, formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
@@ -43,6 +43,7 @@ export default function ProfilPage() {
   const [citySlug, setCitySlug] = useState("");
   const [savedCity, setSavedCity] = useState("");
   const [role, setRole] = useState<UserRole>("student");
+  const [eduVerified, setEduVerified] = useState(false);
   const [favorites, setFavorites] = useState<MiniListing[]>([]);
   const [ownListings, setOwnListings] = useState<MiniListing[]>([]);
   const [listsError, setListsError] = useState(false);
@@ -61,7 +62,7 @@ export default function ProfilPage() {
       if (!user) return setState("guest");
 
       const [profileRes, favRes, ownRes] = await Promise.all([
-        supabase.from("profiles").select("full_name, username, city_slug, role").eq("id", user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name, username, city_slug, role, edu_verified").eq("id", user.id).maybeSingle(),
         supabase
           .from("favorites")
           .select("listings(id, title, price, price_unit, city_slug, status)")
@@ -87,6 +88,7 @@ export default function ProfilPage() {
       setSavedCity(profile?.city_slug || "");
       const r = profile?.role;
       setRole(typeof r === "string" && r in ROLE_HIERARCHY ? (r as UserRole) : "student");
+      setEduVerified(profile?.edu_verified === true);
 
       if (favRes.error || ownRes.error) setListsError(true);
       // RLS hides favorites whose listing is no longer visible; those come back as null.
@@ -115,7 +117,7 @@ export default function ProfilPage() {
     const handle = usernameChanged ? normalizeUsername(username) : { ok: true as const, value: savedUsername };
     if (!handle.ok) return setMessage({ tone: "error", text: handle.error });
     const cityChanged = citySlug !== savedCity;
-    if (cityChanged && !WRITABLE_CITIES.some((c) => c.slug === citySlug)) {
+    if (cityChanged && !PILOT_CITIES.some((c) => c.slug === citySlug)) {
       return setMessage({ tone: "error", text: "Listeden bir şehir seç." });
     }
 
@@ -230,9 +232,9 @@ export default function ProfilPage() {
 
   const canPublish = hasMinimumRole(role, "publisher");
   // Keep a legacy/unknown saved city selectable so saving the form does not silently change it.
-  const cityOptions = WRITABLE_CITIES.some((c) => c.slug === savedCity) || !savedCity
-    ? WRITABLE_CITIES
-    : [...WRITABLE_CITIES, { slug: savedCity, name: cityName(savedCity) }];
+  const cityOptions = PILOT_CITIES.some((c) => c.slug === savedCity) || !savedCity
+    ? PILOT_CITIES
+    : [...PILOT_CITIES, { slug: savedCity, name: cityName(savedCity) }];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
@@ -242,6 +244,11 @@ export default function ProfilPage() {
           <p className="mt-1 text-ink-2">
             {username && `@${username} · `}
             {ROLE_HIERARCHY[role].label}
+            {eduVerified ? (
+              <span className="text-ok"> · .edu.tr doğrulamalı</span>
+            ) : (
+              <span> · .edu.tr doğrulaması yok</span>
+            )}
           </p>
         </div>
         {canPublish ? (
