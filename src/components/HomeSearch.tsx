@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label, NativeSelect } from "@/components/ui/input";
-import { PILOT_CITIES, universityLabel } from "@/data/pilotData";
+import { FieldHint, Label, NativeSelect } from "@/components/ui/input";
+import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 
 const TYPES = [
   { value: "daire", label: "Daire" },
@@ -18,6 +18,7 @@ export function HomeSearch() {
   const [university, setUniversity] = useState("all");
   const [type, setType] = useState("daire");
   const universities = PILOT_CITIES.find((c) => c.slug === city)?.universities ?? [];
+  const hint = campusHint(universities.find((u) => u.slug === university));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +31,7 @@ export function HomeSearch() {
     <form
       onSubmit={handleSubmit}
       aria-label="İlan ara"
-      className="grid gap-3 border-t border-ink pt-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_1fr_auto] lg:items-end"
+      className="grid gap-3 border-t border-ink pt-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
     >
       <div>
         <Label htmlFor="ara-sehir">Şehir</Label>
@@ -52,14 +53,20 @@ export function HomeSearch() {
       </div>
       <div>
         <Label htmlFor="ara-kampus">Kampüs</Label>
-        <NativeSelect id="ara-kampus" value={university} onChange={(e) => setUniversity(e.target.value)}>
+        <NativeSelect
+          id="ara-kampus"
+          value={university}
+          onChange={(e) => setUniversity(e.target.value)}
+          aria-describedby={hint ? "ara-kampus-ipucu" : undefined}
+        >
           <option value="all">Bütün kampüsler</option>
           {universities.map((u) => (
             <option key={u.slug} value={u.slug}>
-              {universityLabel(u)}
+              {u.name}
             </option>
           ))}
         </NativeSelect>
+        {hint && <FieldHint id="ara-kampus-ipucu">{hint}</FieldHint>}
       </div>
       <div>
         <Label htmlFor="ara-tip">Tür</Label>
@@ -71,7 +78,7 @@ export function HomeSearch() {
           ))}
         </NativeSelect>
       </div>
-      <Button type="submit" className="sm:col-span-2 lg:col-span-1">
+      <Button type="submit" className="sm:self-end">
         İlanları göster
       </Button>
     </form>

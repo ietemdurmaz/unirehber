@@ -7,7 +7,7 @@ import { ListingRow, ListingRowHeader } from "@/components/ListingCard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
-import { PILOT_CITIES, universityLabel } from "@/data/pilotData";
+import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 import { fetchApprovedListings } from "@/lib/listings";
 import {
   TYPE_LABELS,
@@ -114,7 +114,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+    <div className="grid gap-8 lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-10">
       <form
         aria-label="İlan filtreleri"
         onSubmit={(e) => e.preventDefault()}
@@ -145,15 +145,28 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             id="f-kampus"
             value={selectedUniversity ? universitySlug : "all"}
             onChange={(e) => setUniversitySlug(e.target.value)}
+            aria-describedby={campusHint(selectedUniversity) ? "f-kampus-ipucu" : undefined}
           >
             <option value="all">Bütün kampüsler</option>
-            {universities.map((u) => (
-              <option key={u.slug} value={u.slug}>
-                {city === "all" ? `${u.cityName}: ` : ""}
-                {universityLabel(u)}
-              </option>
-            ))}
+            {city === "all"
+              ? PILOT_CITIES.map((c) => (
+                  <optgroup key={c.slug} label={c.name}>
+                    {c.universities.map((u) => (
+                      <option key={u.slug} value={u.slug}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              : universities.map((u) => (
+                  <option key={u.slug} value={u.slug}>
+                    {u.name}
+                  </option>
+                ))}
           </NativeSelect>
+          {campusHint(selectedUniversity) && (
+            <FieldHint id="f-kampus-ipucu">{campusHint(selectedUniversity)}</FieldHint>
+          )}
         </div>
 
         {TYPES_BY_MODE[mode].length > 0 && (

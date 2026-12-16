@@ -97,6 +97,11 @@ export function universityLabel(u: { name: string; campuses: string[] }): string
   return u.campuses.length ? `${u.name} (${u.campuses.join(", ")})` : u.name;
 }
 
+/** Campus names for a hint under a select; options show only the short university name. */
+export function campusHint(u: { campuses: string[] } | null | undefined): string {
+  return u?.campuses.length ? `Yerleşke: ${u.campuses.join(", ")}` : "";
+}
+
 export function formatPrice(price: number, unit: Listing["priceUnit"]): string {
   const formatted = new Intl.NumberFormat("tr-TR").format(price);
   const unitLabel = unit === "ay" ? "/ ay" : unit === "saat" ? "/ saat" : "/ gün";
