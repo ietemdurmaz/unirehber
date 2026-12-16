@@ -19,7 +19,7 @@ export default function RehberPage() {
       </PageIntro>
 
       <nav aria-label="Şehirler" className="sticky top-16 z-30 border-b border-line bg-paper">
-        <ul className="shell flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
+        <ul className="shell flex flex-wrap gap-1 py-2">
           {CITY_GUIDES.map((guide) => (
             <li key={guide.slug} className="shrink-0">
               <a

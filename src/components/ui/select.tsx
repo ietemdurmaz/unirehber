@@ -21,7 +21,7 @@ function Check() {
   );
 }
 
-export function SelectChevron({ className }: { className?: string }) {
+function SelectChevron({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -61,7 +61,6 @@ export function Select({
   options = [],
   groups,
   className,
-  contentClassName,
   "aria-describedby": describedBy,
   "aria-label": ariaLabel,
 }: {
@@ -72,10 +71,10 @@ export function Select({
   /** Grouped options rendered after `options`. */
   groups?: SelectGroup[];
   className?: string;
-  contentClassName?: string;
   "aria-describedby"?: string;
   "aria-label"?: string;
 }) {
+  const selectedLabel = [...options, ...(groups?.flatMap((g) => g.options) ?? [])].find((o) => o.value === value)?.label;
   return (
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
@@ -88,7 +87,8 @@ export function Select({
         )}
       >
         <span className="min-w-0 truncate">
-          <RadixSelect.Value />
+          {/* Label given up front so server HTML shows the value before hydration. */}
+          <RadixSelect.Value>{selectedLabel}</RadixSelect.Value>
         </span>
         <RadixSelect.Icon asChild>
           <SelectChevron />
@@ -99,8 +99,7 @@ export function Select({
           position="popper"
           sideOffset={6}
           className={cn(
-            "z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-line-2 bg-surface shadow-[0_4px_12px_rgba(0,0,0,0.06)]",
-            contentClassName
+            "z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-line-2 bg-surface shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
           )}
         >
           <RadixSelect.Viewport className="p-1">

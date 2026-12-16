@@ -104,7 +104,7 @@ export function PhotoSlot({
         className={cn(
           "absolute inset-0 m-auto flex h-fit w-fit max-w-[calc(100%-1rem)] items-center justify-center text-center font-mono leading-snug text-ink-2",
           compact
-            ? "bg-paper-2 px-1 py-0.5 text-[9px]"
+            ? "bg-paper-2 px-1 py-0.5 text-[11px]"
             : "rounded border border-line bg-surface px-2 py-1 text-xs"
         )}
       >

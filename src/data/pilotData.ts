@@ -103,8 +103,9 @@ export function campusHint(u: { campuses: string[] } | null | undefined): string
   return `${u.campuses.length > 1 ? "Yerleşkeler" : "Yerleşke"}: ${u.campuses.join(", ")}`;
 }
 
+export const PRICE_UNIT_LABEL: Record<Listing["priceUnit"], string> = { ay: "ay", saat: "saat", gun: "gün" };
+
 export function formatPrice(price: number, unit: Listing["priceUnit"]): string {
   const formatted = new Intl.NumberFormat("tr-TR").format(price);
-  const unitLabel = unit === "ay" ? "/ ay" : unit === "saat" ? "/ saat" : "/ gün";
-  return `${formatted} ₺ ${unitLabel}`;
+  return `${formatted} ₺ / ${PRICE_UNIT_LABEL[unit]}`;
 }

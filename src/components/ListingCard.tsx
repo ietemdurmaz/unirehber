@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PhotoSlot } from "@/app/_ui/PageIntro";
+import { PRICE_UNIT_LABEL } from "@/data/pilotData";
 import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { Listing } from "@/types/listing";
 
@@ -19,8 +20,6 @@ export function ListingRowHeader() {
   );
 }
 
-const UNIT_LABEL: Record<Listing["priceUnit"], string> = { ay: "ay", saat: "saat", gun: "gün" };
-
 export function ListingPrice({ listing, className }: { listing: Pick<Listing, "price" | "priceUnit">; className?: string }) {
   return (
     <p className={className}>
@@ -28,7 +27,7 @@ export function ListingPrice({ listing, className }: { listing: Pick<Listing, "p
         {new Intl.NumberFormat("tr-TR").format(listing.price)}
       </span>
       <span className="font-medium text-ink"> ₺</span>
-      <span className="text-ink-3"> / {UNIT_LABEL[listing.priceUnit]}</span>
+      <span className="text-ink-3"> / {PRICE_UNIT_LABEL[listing.priceUnit]}</span>
     </p>
   );
 }

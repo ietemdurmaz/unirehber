@@ -11,7 +11,7 @@ export function Textarea({ className, ...props }: React.ComponentProps<"textarea
   return <textarea className={cn(field, "min-h-28 py-2.5 leading-relaxed", className)} {...props} />;
 }
 
-/** Native select with a drawn chevron: OS picker on phones, keyboard and screen readers without extra JS. */
+/** Native select with a drawn chevron, for plain forms. Search and filters use the Radix Select in ./select. */
 export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return <select className={cn(field, "select-chevron h-10 cursor-pointer pr-9", className)} {...props} />;
 }
