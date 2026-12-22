@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PhotoSlot } from "@/app/_ui/PageIntro";
 import { PRICE_UNIT_LABEL } from "@/data/pilotData";
 import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
+import { formatTravel } from "@/lib/validation";
 import { Listing } from "@/types/listing";
 
 const COLS = "sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]";
@@ -32,10 +33,25 @@ export function ListingPrice({ listing, className }: { listing: Pick<Listing, "p
   );
 }
 
+/** Travel time from the structured columns, else the older free-text field. */
+export function travelText(listing: Listing): string {
+  if (listing.travelMinutes !== null && listing.travelMode !== null) {
+    return formatTravel(listing.travelMinutes, listing.travelMode);
+  }
+  return listing.distanceToCampus;
+}
+
+export const yesNo = (value: boolean | null, yes: string, no: string) =>
+  value === null ? null : value ? yes : no;
+
 /** One scannable row. Only facts the listing actually has are shown; unknown ones are left out. */
 export function ListingRow({ listing }: { listing: Listing }) {
   const place = [listing.district, listing.cityName].filter(Boolean).join(", ");
   const type = TYPE_LABELS[listingType(listing)];
+  const isHousing = listing.category !== "part-time";
+  const travel = travelText(listing);
+  const bills = isHousing ? yesNo(listing.billsIncluded, "Faturalar dahil", "Faturalar hariç") : null;
+  const furniture = isHousing ? yesNo(listing.furnished, "Eşyalı", "Eşyasız") : null;
 
   return (
     <li className="group relative border-b border-line">
@@ -59,14 +75,15 @@ export function ListingRow({ listing }: { listing: Listing }) {
               {listing.title}
             </Link>
           </h3>
-          {(listing.university || listing.distanceToCampus) && (
+          {(listing.university || travel || bills || furniture) && (
             <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-ink-2">
               {listing.university && <span className="min-w-0 truncate">{listing.university}</span>}
-              {listing.distanceToCampus && (
-                <span className="tabular-nums text-ink">{listing.distanceToCampus}</span>
-              )}
+              {travel && <span className="tabular-nums text-ink">{travel}</span>}
+              {bills && <span>{bills}</span>}
+              {furniture && <span>{furniture}</span>}
             </p>
           )}
+          {listing.ownerEduVerified && <p className="mt-1 text-[13px] text-ok">.edu.tr doğrulamalı</p>}
         </div>
 
         <ListingPrice listing={listing} className="col-start-2 text-sm sm:col-start-3 sm:row-start-1 sm:pt-6 sm:text-right" />

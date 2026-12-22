@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { WRITABLE_CITIES, campusHint } from "@/data/pilotData";
+import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
-import { LIMITS, validateListingForm } from "@/lib/validation";
+import { LIMITS, formatTravel, validateListingDetails, validateListingForm } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
 type Category = "ev-oda" | "yurt" | "part-time";
@@ -29,10 +29,14 @@ export default function IlanEklePage() {
 
   const [category, setCategory] = useState<Category>("ev-oda");
   const [subCategory, setSubCategory] = useState(HOUSING_TYPES[0]);
-  const [citySlug, setCitySlug] = useState<string>(WRITABLE_CITIES[0]?.slug ?? "");
+  const [citySlug, setCitySlug] = useState<string>(PILOT_CITIES[0]?.slug ?? "");
   const [district, setDistrict] = useState("");
-  const [university, setUniversity] = useState(WRITABLE_CITIES[0]?.universities[0]?.name ?? "");
-  const [distanceToCampus, setDistanceToCampus] = useState("");
+  const [university, setUniversity] = useState(PILOT_CITIES[0]?.universities[0]?.name ?? "");
+  const [travelMinutes, setTravelMinutes] = useState("");
+  const [travelMode, setTravelMode] = useState("");
+  const [billsIncluded, setBillsIncluded] = useState("");
+  const [furnished, setFurnished] = useState("");
+  const [roommatePreference, setRoommatePreference] = useState("");
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
   const [priceUnit, setPriceUnit] = useState<PriceUnit>("ay");
@@ -81,7 +85,7 @@ export default function IlanEklePage() {
     if (error) errorRef.current?.focus();
   }, [error]);
 
-  const selectedCity = WRITABLE_CITIES.find((c) => c.slug === citySlug) ?? WRITABLE_CITIES[0];
+  const selectedCity = PILOT_CITIES.find((c) => c.slug === citySlug) ?? PILOT_CITIES[0];
   const campusHintText = campusHint(selectedCity?.universities.find((u) => u.name === university));
 
   const handleCategoryChange = (val: Category) => {
@@ -92,7 +96,7 @@ export default function IlanEklePage() {
 
   const handleCityChange = (slug: string) => {
     setCitySlug(slug);
-    const found = WRITABLE_CITIES.find((c) => c.slug === slug);
+    const found = PILOT_CITIES.find((c) => c.slug === slug);
     setUniversity(found?.universities[0]?.name ?? "");
   };
 
@@ -102,7 +106,11 @@ export default function IlanEklePage() {
     setDescription("");
     setPrice("");
     setDistrict("");
-    setDistanceToCampus("");
+    setTravelMinutes("");
+    setTravelMode("");
+    setBillsIncluded("");
+    setFurnished("");
+    setRoommatePreference("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,17 +118,32 @@ export default function IlanEklePage() {
     if (!userId || submitting) return;
     setError(null);
 
+    const isHousingNow = category !== "part-time";
+    const details = validateListingDetails({
+      travelMinutes,
+      travelMode,
+      // Only housing listings carry these; part-time ads store them as "not stated".
+      billsIncluded: isHousingNow ? billsIncluded : "",
+      furnished: isHousingNow ? furnished : "",
+      roommatePreference: isHousingNow ? roommatePreference : "",
+    });
+    const travel =
+      details.ok && details.value.travelMinutes !== null && details.value.travelMode !== null
+        ? formatTravel(details.value.travelMinutes, details.value.travelMode)
+        : "";
     const validated = validateListingForm({
       title,
       subCategory,
       district,
-      distanceToCampus,
+      distanceToCampus: travel,
       price,
       contactName,
       contactPhone,
       description,
     });
     if (!validated.ok) return setError(validated.error);
+    if (!details.ok) return setError(details.error);
+    const extra = details.value;
     if (!selectedCity || !selectedCity.universities.some((u) => u.name === university)) {
       return setError("Seçtiğin şehir için listeden bir kampüs seç.");
     }
@@ -140,6 +163,11 @@ export default function IlanEklePage() {
           district: form.district,
           university,
           distance_to_campus: form.distanceToCampus,
+          travel_minutes: extra.travelMinutes,
+          travel_mode: extra.travelMode,
+          bills_included: extra.billsIncluded,
+          furnished: extra.furnished,
+          roommate_preference: extra.roommatePreference,
           // listings.price is an integer column.
           price: Math.round(form.price),
           price_unit: priceUnit,
@@ -296,7 +324,7 @@ export default function IlanEklePage() {
           <div>
             <Label htmlFor="i-sehir">Şehir</Label>
             <NativeSelect id="i-sehir" value={citySlug} onChange={(e) => handleCityChange(e.target.value)}>
-              {WRITABLE_CITIES.map((c) => (
+              {PILOT_CITIES.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.name}
                 </option>
@@ -329,19 +357,75 @@ export default function IlanEklePage() {
               placeholder="Örnek: Yenişehir Mah."
             />
           </div>
-          <div>
-            <Label htmlFor="i-ulasim">Kampüse ulaşım</Label>
-            <Input
-              id="i-ulasim"
-              maxLength={LIMITS.shortText}
-              value={distanceToCampus}
-              onChange={(e) => setDistanceToCampus(e.target.value)}
-              placeholder="Örnek: 10 dk yürüme"
-              aria-describedby="i-ulasim-ipucu"
-            />
-            <FieldHint id="i-ulasim-ipucu">Dakika ve yürüme ya da otobüs olarak yaz.</FieldHint>
+          <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2">
+            <div>
+              <Label htmlFor="i-ulasim">Kampüse kaç dakika</Label>
+              <Input
+                id="i-ulasim"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={180}
+                step={1}
+                value={travelMinutes}
+                onChange={(e) => setTravelMinutes(e.target.value)}
+                placeholder="Örnek: 10"
+                className="tabular-nums"
+                aria-describedby="i-ulasim-ipucu"
+              />
+            </div>
+            <div>
+              <Label htmlFor="i-ulasim-tur">Nasıl</Label>
+              <NativeSelect id="i-ulasim-tur" value={travelMode} onChange={(e) => setTravelMode(e.target.value)}>
+                <option value="">Seç</option>
+                <option value="yurume">Yürüyerek</option>
+                <option value="otobus">Otobüsle</option>
+              </NativeSelect>
+            </div>
+            <FieldHint id="i-ulasim-ipucu" className="col-span-2 mt-0">
+              İsteğe bağlı. Boş bırakırsan ilanda ulaşım süresi görünmez.
+            </FieldHint>
           </div>
         </fieldset>
+
+        {isHousing && (
+          <fieldset className="grid gap-5 border-t border-line p-5 sm:grid-cols-3 sm:p-6">
+            <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-3">Ev hakkında</legend>
+            <div>
+              <Label htmlFor="i-fatura">Faturalar</Label>
+              <NativeSelect id="i-fatura" value={billsIncluded} onChange={(e) => setBillsIncluded(e.target.value)}>
+                <option value="">Belirtmiyorum</option>
+                <option value="evet">Kiraya dahil</option>
+                <option value="hayir">Kiraya dahil değil</option>
+              </NativeSelect>
+            </div>
+            <div>
+              <Label htmlFor="i-esya">Eşya</Label>
+              <NativeSelect id="i-esya" value={furnished} onChange={(e) => setFurnished(e.target.value)}>
+                <option value="">Belirtmiyorum</option>
+                <option value="evet">Eşyalı</option>
+                <option value="hayir">Eşyasız</option>
+              </NativeSelect>
+            </div>
+            <div>
+              <Label htmlFor="i-arkadas">Kimler kalabilir</Label>
+              <NativeSelect
+                id="i-arkadas"
+                value={roommatePreference}
+                onChange={(e) => setRoommatePreference(e.target.value)}
+              >
+                <option value="">Belirtmiyorum</option>
+                <option value="kadin">Kadın</option>
+                <option value="erkek">Erkek</option>
+                <option value="farketmez">Fark etmez</option>
+              </NativeSelect>
+            </div>
+            <FieldHint className="mt-0 sm:col-span-3">
+              Belirttiğin bilgiler ilanda ve filtrelerde görünür. Belirtmediğin ilanlar bu filtrelerde
+              çıkmaz.
+            </FieldHint>
+          </fieldset>
+        )}
 
         <fieldset className="grid gap-5 border-t border-line p-5 sm:grid-cols-2 sm:p-6">
           <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Ücret ve iletişim</legend>
@@ -405,7 +489,7 @@ export default function IlanEklePage() {
             />
             <FieldHint id="i-aciklama-ipucu">
               {isHousing
-                ? "Faturaların dahil olup olmadığını, eşya durumunu, depozitoyu ve kimlerle kalınacağını yaz."
+                ? "Depozitoyu, aidatı ve sözleşme süresini yaz."
                 : "Çalışma saatlerini ve günlerini yaz."}{" "}
               <span className="font-mono text-xs tabular-nums">
                 {description.length}/{LIMITS.description}

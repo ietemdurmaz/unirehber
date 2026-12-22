@@ -41,12 +41,12 @@ export default function GuvenlikPage() {
         intro={
           <>
             <span className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-surface px-2.5 py-0.5 text-[13px] text-ink">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink-3" />
-              Durum: henüz devrede değil
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
+              Durum: devrede
             </span>
             <p className="mt-3">
-              Bu kontrol hazır olana kadar sitede hiçbir hesapta ya da ilanda doğrulama işareti
-              görünmez.
+              İşaret yalnızca onaylı bir .edu.tr e-posta adresine sahip olunduğunu gösterir. Kimliği,
+              öğrenciliğin sürdüğünü ya da evin durumunu kanıtlamaz.
             </p>
           </>
         }
@@ -87,11 +87,11 @@ export default function GuvenlikPage() {
             sahipleri, apartlar ve yurtlar verir.
           </p>
           <p>
-            Pilot sürümdeyiz. Şu an{" "}
+            Pilot sürümdeyiz. İlk örnek şehrimiz Kırşehir; ayrıca{" "}
             {PILOT_CITIES.filter((c) => c.slug !== "kirsehir")
               .map((c) => c.name)
               .join(", ")}{" "}
-            şehirlerinde ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Uydurma ilan yayınlamıyoruz.
+            şehirlerinde ilan kabul ediyoruz. Uydurma ilan yayınlamıyoruz.
           </p>
         </div>
         <dl className="mt-6 divide-y divide-line border-y border-line text-sm">

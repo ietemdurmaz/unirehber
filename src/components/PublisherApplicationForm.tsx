@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { WRITABLE_CITIES } from "@/data/pilotData";
+import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, validatePhone } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
@@ -31,7 +31,7 @@ export function PublisherApplicationForm() {
 
   const [applicantType, setApplicantType] = useState<ApplicantType>("ev-sahibi");
   const [organizationName, setOrganizationName] = useState("");
-  const [citySlug, setCitySlug] = useState<string>(WRITABLE_CITIES[0]?.slug ?? "");
+  const [citySlug, setCitySlug] = useState<string>(PILOT_CITIES[0]?.slug ?? "");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -92,7 +92,7 @@ export function PublisherApplicationForm() {
     if (!APPLICANT_TYPES.some((t) => t.value === applicantType)) {
       return setError({ field: null, text: "Geçerli bir başvuru türü seç." });
     }
-    if (!WRITABLE_CITIES.some((c) => c.slug === citySlug)) {
+    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) {
       return setError({ field: null, text: "Geçerli bir şehir seç." });
     }
 
@@ -211,7 +211,7 @@ export function PublisherApplicationForm() {
       <div>
         <Label htmlFor="b-sehir">Şehir</Label>
         <NativeSelect id="b-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
-          {WRITABLE_CITIES.map((c) => (
+          {PILOT_CITIES.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}
             </option>

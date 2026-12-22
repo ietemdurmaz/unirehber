@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PhotoSlot, RailMarks } from "@/app/_ui/PageIntro";
-import { ListingPrice } from "@/components/ListingCard";
+import { ListingPrice, travelText, yesNo } from "@/components/ListingCard";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { buttonVariants } from "@/components/ui/button";
 import { SITE_NAME } from "@/data/site";
@@ -13,7 +13,13 @@ import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { truncateDescription } from "@/lib/seo";
 import { isUuid } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
-import { Listing } from "@/types/listing";
+import { Listing, RoommatePreference } from "@/types/listing";
+
+const ROOMMATE_LABEL: Record<RoommatePreference, string> = {
+  kadin: "Kadın",
+  erkek: "Erkek",
+  farketmez: "Fark etmez",
+};
 
 interface IlanDetayPageProps {
   params: Promise<{ id: string }>;
@@ -95,9 +101,16 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
       ["Tür", kind],
       ["Yer", place],
       ["Kampüs", listing.university],
-      ["Kampüse ulaşım", listing.distanceToCampus],
+      ["Kampüse ulaşım", travelText(listing)],
+      ["Faturalar", isHousing ? yesNo(listing.billsIncluded, "Kiraya dahil", "Kiraya dahil değil") : null],
+      ["Eşya", isHousing ? yesNo(listing.furnished, "Eşyalı", "Eşyasız") : null],
+      ["Ev arkadaşı", isHousing && listing.roommatePreference ? ROOMMATE_LABEL[listing.roommatePreference] : null],
+      [
+        "İlan sahibi",
+        listing.ownerEduVerified ? <span className="text-ok">.edu.tr doğrulamalı</span> : ".edu.tr doğrulaması yok",
+      ],
       ["Yayın tarihi", listing.postedAt],
-    ] as const
+    ] as [string, React.ReactNode][]
   ).filter(([, v]) => v);
 
   return (

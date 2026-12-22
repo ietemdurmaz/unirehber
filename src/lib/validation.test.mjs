@@ -12,6 +12,9 @@ import {
   validatePhone,
   validatePrice,
   validateRating,
+  validateListingDetails,
+  validateContactForm,
+  formatTravel,
 } from "./validation.ts";
 
 const validListing = {
@@ -113,4 +116,74 @@ test("safeRedirectPath blocks open redirects", () => {
 test("isUuid", () => {
   assert.equal(isUuid("123e4567-e89b-12d3-a456-426614174000"), true);
   assert.equal(isUuid("abc"), false);
+});
+
+const details = (over = {}) => ({
+  billsIncluded: "",
+  furnished: "",
+  travelMinutes: "",
+  travelMode: "",
+  roommatePreference: "",
+  ...over,
+});
+
+test("validateListingDetails: empty means not stated", () => {
+  const r = validateListingDetails(details());
+  assert.deepEqual(r, {
+    ok: true,
+    value: { billsIncluded: null, furnished: null, travelMinutes: null, travelMode: null, roommatePreference: null },
+  });
+});
+
+test("validateListingDetails: parses yes/no, travel and preference", () => {
+  const r = validateListingDetails(
+    details({ billsIncluded: "evet", furnished: "hayir", travelMinutes: " 12 ", travelMode: "otobus", roommatePreference: "kadin" })
+  );
+  assert.ok(r.ok);
+  assert.deepEqual(r.value, {
+    billsIncluded: true,
+    furnished: false,
+    travelMinutes: 12,
+    travelMode: "otobus",
+    roommatePreference: "kadin",
+  });
+});
+
+test("validateListingDetails: travel minutes and mode must come together and stay in range", () => {
+  assert.equal(validateListingDetails(details({ travelMinutes: "10" })).ok, false);
+  assert.equal(validateListingDetails(details({ travelMode: "yurume" })).ok, false);
+  assert.equal(validateListingDetails(details({ travelMinutes: "0", travelMode: "yurume" })).ok, false);
+  assert.equal(validateListingDetails(details({ travelMinutes: "181", travelMode: "yurume" })).ok, false);
+  assert.equal(validateListingDetails(details({ travelMinutes: "7.5", travelMode: "yurume" })).ok, false);
+  assert.equal(validateListingDetails(details({ travelMinutes: "10", travelMode: "araba" })).ok, false);
+  assert.equal(validateListingDetails(details({ roommatePreference: "x" })).ok, false);
+});
+
+test("formatTravel", () => {
+  assert.equal(formatTravel(8, "yurume"), "8 dk yürüme");
+  assert.equal(formatTravel(20, "otobus"), "20 dk otobüs");
+});
+
+test("validateContactForm: trims, lowercases e-mail, enforces limits", () => {
+  const ok = validateContactForm({ name: " Ayşe ", email: " Ayse@Ornek.COM ", topic: "kvkk", message: "  Verilerimi silin lütfen.  " });
+  assert.deepEqual(ok, {
+    ok: true,
+    value: { name: "Ayşe", email: "ayse@ornek.com", topic: "kvkk", message: "Verilerimi silin lütfen." },
+  });
+  const base = { name: "Ayşe", email: "a@b.co", topic: "soru", message: "Yeterince uzun mesaj." };
+  assert.equal(validateContactForm({ ...base, name: "A" }).ok, false);
+  assert.equal(validateContactForm({ ...base, email: "gecersiz" }).ok, false);
+  assert.equal(validateContactForm({ ...base, topic: "reklam" }).ok, false);
+  assert.equal(validateContactForm({ ...base, message: "kısa" }).ok, false);
+  assert.equal(validateContactForm({ ...base, message: "x".repeat(2001) }).ok, false);
+});
+
+test("validateContactForm counts code points like Postgres char_length", () => {
+  const base = { name: "Ayşe", email: "a@b.co", topic: "soru", message: "Yeterince uzun mesaj." };
+  assert.equal(validateContactForm({ ...base, message: "Merhaba 😀" }).ok, false); // 9
+  assert.equal(validateContactForm({ ...base, message: "Merhaba 😀!" }).ok, true);
+  assert.equal(validateContactForm({ ...base, message: "😀".repeat(2000) }).ok, true);
+  assert.equal(validateContactForm({ ...base, message: "😀".repeat(2001) }).ok, false);
+  assert.equal(validateContactForm({ ...base, name: "😀" }).ok, false);
+  assert.equal(validateContactForm({ ...base, name: "😀".repeat(100) }).ok, true);
 });

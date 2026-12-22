@@ -14,7 +14,10 @@ import {
   TYPE_LABELS,
   filterListings,
   parseBudget,
+  parseMaxTravel,
+  TRAVEL_OPTIONS,
   parseTypeFilter,
+  type ListingFilters,
   type ListingType,
   type SortOrder,
   type TypeFilter,
@@ -43,7 +46,12 @@ export interface ExplorerParams {
   universite?: string;
   tip?: string;
   butce?: string;
+  sure?: string;
 }
+
+type FurnishedFilter = ListingFilters["furnished"];
+type RoommateFilter = ListingFilters["roommate"];
+
 
 export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: ExplorerParams }) {
   const [allListings, setAllListings] = useState<Listing[]>([]);
@@ -59,6 +67,9 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
     TYPES_BY_MODE[mode].includes(initialType as ListingType) ? initialType : "all"
   );
   const [budget, setBudget] = useState(typeof params.butce === "string" ? params.butce : "");
+  const [maxTravel, setMaxTravel] = useState(parseMaxTravel(params.sure));
+  const [furnished, setFurnished] = useState<FurnishedFilter>("all");
+  const [roommate, setRoommate] = useState<RoommateFilter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOrder>("new");
   const [view, setView] = useState<"list" | "map">("list");
@@ -92,19 +103,32 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   );
   const selectedUniversity = universities.find((u) => u.slug === universitySlug) ?? null;
   const campusHintText = campusHint(selectedUniversity);
-  const maxPrice = mode === "part-time" ? null : parseBudget(budget);
+  const housing = mode !== "part-time";
+  const maxPrice = housing ? parseBudget(budget) : null;
+  const filters: ListingFilters = {
+    city,
+    universityName: selectedUniversity?.name ?? null,
+    type,
+    maxPrice,
+    maxTravel: housing ? maxTravel : null,
+    furnished: housing ? furnished : "all",
+    roommate: housing ? roommate : "all",
+    query,
+    sort,
+  };
 
-  const results = useMemo(
-    () =>
-      filterListings(
-        allListings,
-        { city, universityName: selectedUniversity?.name ?? null, type, maxPrice, query, sort },
-        ALLOWED[mode]
-      ),
-    [allListings, city, selectedUniversity, type, maxPrice, query, sort, mode]
-  );
+  const results = filterListings(allListings, filters, ALLOWED[mode]);
 
-  const activeCount = [city !== "all", !!selectedUniversity, type !== "all", maxPrice !== null, query.trim() !== ""].filter(Boolean).length;
+  const activeCount = [
+    city !== "all",
+    selectedUniversity !== null,
+    type !== "all",
+    maxPrice !== null,
+    filters.maxTravel !== null,
+    filters.furnished !== "all",
+    filters.roommate !== "all",
+    query.trim() !== "",
+  ].filter(Boolean).length;
   const filtered = activeCount > 0;
 
   const reset = () => {
@@ -112,6 +136,9 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
     setUniversitySlug("all");
     setType("all");
     setBudget("");
+    setMaxTravel(null);
+    setFurnished("all");
+    setRoommate("all");
     setQuery("");
     setSort("new");
   };
@@ -222,10 +249,50 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             />
           </div>
 
-          {mode !== "part-time" && (
-            <FieldHint className="mt-0 border-t border-line pt-4 sm:col-span-2 lg:col-span-1">
-              Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
-            </FieldHint>
+          {housing && (
+            <>
+            <div>
+              <Label htmlFor="f-ulasim">Kampüse en fazla</Label>
+              <Select
+                id="f-ulasim"
+                value={maxTravel === null ? "all" : String(maxTravel)}
+                onValueChange={(v) => setMaxTravel(parseMaxTravel(v))}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  ...TRAVEL_OPTIONS.map((m) => ({ value: String(m), label: `${m} dakika` })),
+                ]}
+              />
+            </div>
+            <div>
+              <Label htmlFor="f-esya">Eşya</Label>
+              <Select
+                id="f-esya"
+                value={furnished}
+                onValueChange={(v) => setFurnished(v as FurnishedFilter)}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  { value: "evet", label: "Eşyalı" },
+                  { value: "hayir", label: "Eşyasız" },
+                ]}
+              />
+            </div>
+            <div>
+              <Label htmlFor="f-arkadas">Ev arkadaşı tercihi</Label>
+              <Select
+                id="f-arkadas"
+                value={roommate}
+                onValueChange={(v) => setRoommate(v as RoommateFilter)}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  { value: "kadin", label: "Kadın" },
+                  { value: "erkek", label: "Erkek" },
+                ]}
+              />
+            </div>
+              <FieldHint className="mt-0 border-t border-line pt-4 sm:col-span-2 lg:col-span-1">
+                Bu üç filtre, bilgiyi yazmayan ilanları göstermez.
+              </FieldHint>
+            </>
           )}
         </form>
       </div>
