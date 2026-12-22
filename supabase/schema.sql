@@ -486,8 +486,7 @@ create policy "applications_insert_own" on public.publisher_applications
   with check (user_id = (select auth.uid()) and status = 'pending');
 
 drop policy if exists "applications_update_staff" on public.publisher_applications;
--- v6: UPDATE politikası yok; onay/red yalnız decide_publisher_application ile.
-revoke update on public.publisher_applications from anon, authenticated;
+-- v6: UPDATE politikası ve izni yok; onay/red yalnız decide_publisher_application ile.
 
 drop policy if exists "applications_staff_delete" on public.publisher_applications;
 create policy "applications_staff_delete" on public.publisher_applications
@@ -691,11 +690,8 @@ create index if not exists contact_messages_user_id_created_at_idx
 
 alter table public.contact_messages enable row level security;
 
--- Doğrudan yazma yok: tek giriş noktası aşağıdaki RPC.
-revoke insert on public.contact_messages from anon, authenticated;
--- Ekip yalnızca durumu değiştirebilir; mesajın kendisi (KVKK kaydı) değiştirilemez.
-revoke update on public.contact_messages from anon, authenticated;
-grant update (status) on public.contact_messages to authenticated;
+-- Doğrudan yazma yok: tek giriş noktası aşağıdaki RPC. Ekip yalnızca durumu değiştirebilir;
+-- mesajın kendisi (KVKK kaydı) değiştirilemez. İzinler "tablo izinleri" bölümünde.
 
 drop policy if exists "contact_messages_staff_read" on public.contact_messages;
 create policy "contact_messages_staff_read" on public.contact_messages
@@ -757,5 +753,19 @@ $$;
 
 revoke execute on function public.submit_contact_message(text, text, text, text) from public;
 grant execute on function public.submit_contact_message(text, text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------- 6. tablo izinleri
+-- Supabase yeni tablolarda API rollerine artık otomatik izin vermiyor: izinler burada açıkça yazılır.
+-- Her tablo önce sıfırlanır (kolon izinleri dahil), sonra yalnız RLS politikası ve istemci çağrısı olanlar verilir.
+revoke all on public.cities, public.profiles, public.listings, public.favorites, public.reviews,
+  public.publisher_applications, public.listing_reports, public.contact_messages
+  from anon, authenticated;
+grant select on public.cities, public.listings, public.reviews to anon;
+grant select, insert, update on public.cities to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.listings to authenticated;
+grant select, insert, delete on public.favorites, public.reviews, public.publisher_applications to authenticated;
+grant select, insert, delete, update (status) on public.listing_reports to authenticated;
+grant select, delete, update (status) on public.contact_messages to authenticated;
 
 commit;
