@@ -134,7 +134,7 @@ select public.submit_contact_message('Ali', 'ali@ornek.com', 'soru', 'Üçüncü
 select pg_temp.expect_fail(
   $q$select public.submit_contact_message('Ali', 'ali@ornek.com', 'soru', 'Dördüncü mesajım burada.')$q$,
   'aynı adresten saatte 3 mesaj sınırı');
-select pg_temp.expect_true((select count(*) from public.contact_messages) = 0, 'anonim mesajları okuyamaz');
+select pg_temp.expect_fail($q$select count(*) from public.contact_messages$q$, 'anonim mesajları okuyamaz');
 
 reset role;
 set local role authenticated;
@@ -182,5 +182,32 @@ select pg_temp.expect_true(
   public.decide_publisher_application('60000000-0000-0000-0000-0000000000a2', false) = 'student',
   'RPC reddi çalışır');
 reset role;
+
+-- ---------------------------------------------------------------- tablo izinleri tam olarak bunlar
+-- Tablo izinleri + tablo genelinde olmayan UPDATE kolonları.
+create function pg_temp.privs(r text, t text) returns text language sql as $$
+  select concat_ws(' ',
+    (select string_agg(p, ',' order by n)
+     from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) with ordinality u(p, n)
+     where has_table_privilege(r, t, p)),
+    (select 'UPDATE(' || string_agg(attname, ',' order by attnum) || ')'
+     from pg_attribute
+     where attrelid = t::regclass and attnum > 0 and not attisdropped
+       and not has_table_privilege(r, t, 'UPDATE') and has_column_privilege(r, t, attname, 'UPDATE')));
+$$;
+select pg_temp.expect_true(
+  pg_temp.privs('anon', 'public.' || t) = a and pg_temp.privs('authenticated', 'public.' || t) = u,
+  format('izinler: %s (anon: %s; authenticated: %s)', t,
+    pg_temp.privs('anon', 'public.' || t), pg_temp.privs('authenticated', 'public.' || t)))
+from (values
+  ('cities',                 'SELECT', 'SELECT,INSERT,UPDATE'),
+  ('profiles',               '',       'SELECT,UPDATE'),
+  ('listings',               'SELECT', 'SELECT,INSERT,UPDATE,DELETE'),
+  ('favorites',              '',       'SELECT,INSERT,DELETE'),
+  ('reviews',                'SELECT', 'SELECT,INSERT,DELETE'),
+  ('publisher_applications', '',       'SELECT,INSERT,DELETE'),
+  ('listing_reports',        '',       'SELECT,INSERT,DELETE UPDATE(status)'),
+  ('contact_messages',       '',       'SELECT,DELETE UPDATE(status)')
+) as e(t, a, u);
 
 rollback;

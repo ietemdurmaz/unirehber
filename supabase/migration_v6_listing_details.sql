@@ -17,6 +17,7 @@
 --    ve tüm anonim mesajlara 10 dakikada 30 sınırı).
 --    Okuma/güncelleme/silme yalnız ekip (is_staff).
 -- 5. publisher_applications: doğrudan UPDATE kapatılır; onay/red yalnız decide_publisher_application ile.
+-- 6. anon/authenticated tablo izinleri açıkça verilir (Supabase artık otomatik vermiyor).
 
 begin;
 
@@ -212,11 +213,8 @@ create index if not exists contact_messages_user_id_created_at_idx
 
 alter table public.contact_messages enable row level security;
 
--- Doğrudan yazma yok: tek giriş noktası aşağıdaki RPC.
-revoke insert on public.contact_messages from anon, authenticated;
--- Ekip yalnızca durumu değiştirebilir; mesajın kendisi (KVKK kaydı) değiştirilemez.
-revoke update on public.contact_messages from anon, authenticated;
-grant update (status) on public.contact_messages to authenticated;
+-- Doğrudan yazma yok: tek giriş noktası aşağıdaki RPC. Ekip yalnızca durumu değiştirebilir;
+-- mesajın kendisi (KVKK kaydı) değiştirilemez. İzinler "tablo izinleri" bölümünde.
 
 drop policy if exists "contact_messages_staff_read" on public.contact_messages;
 create policy "contact_messages_staff_read" on public.contact_messages
@@ -281,8 +279,21 @@ grant execute on function public.submit_contact_message(text, text, text, text) 
 
 -- ---------------------------------------------------------------- 5. başvuru kararı yalnız RPC ile
 -- Doğrudan status güncellemesi rol yükseltmesini atlayıp başvuruyu "onaylı" bırakabiliyordu.
--- revoke kalıcıdır: v4 sonradan tekrar çalışıp politikayı geri getirse de UPDATE kapalı kalır.
+-- UPDATE izni de verilmez (aşağıda): v4 tekrar çalışıp politikayı geri getirse de UPDATE kapalı kalır.
 drop policy if exists "applications_update_staff" on public.publisher_applications;
-revoke update on public.publisher_applications from anon, authenticated;
+
+-- ---------------------------------------------------------------- 6. tablo izinleri
+-- Supabase yeni tablolarda API rollerine artık otomatik izin vermiyor: izinler burada açıkça yazılır.
+-- Her tablo önce sıfırlanır (kolon izinleri dahil), sonra yalnız RLS politikası ve istemci çağrısı olanlar verilir.
+revoke all on public.cities, public.profiles, public.listings, public.favorites, public.reviews,
+  public.publisher_applications, public.listing_reports, public.contact_messages
+  from anon, authenticated;
+grant select on public.cities, public.listings, public.reviews to anon;
+grant select, insert, update on public.cities to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.listings to authenticated;
+grant select, insert, delete on public.favorites, public.reviews, public.publisher_applications to authenticated;
+grant select, insert, delete, update (status) on public.listing_reports to authenticated;
+grant select, delete, update (status) on public.contact_messages to authenticated;
 
 commit;
