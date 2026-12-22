@@ -486,10 +486,8 @@ create policy "applications_insert_own" on public.publisher_applications
   with check (user_id = (select auth.uid()) and status = 'pending');
 
 drop policy if exists "applications_update_staff" on public.publisher_applications;
-create policy "applications_update_staff" on public.publisher_applications
-  for update to authenticated
-  using ((select public.is_staff((select auth.uid()))))
-  with check ((select public.is_staff((select auth.uid()))));
+-- v6: UPDATE politikası yok; onay/red yalnız decide_publisher_application ile.
+revoke update on public.publisher_applications from anon, authenticated;
 
 drop policy if exists "applications_staff_delete" on public.publisher_applications;
 create policy "applications_staff_delete" on public.publisher_applications
@@ -609,9 +607,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_verified boolean;
 begin
-  new.owner_edu_verified := coalesce(
-    (select p.edu_verified from public.profiles p where p.id = new.owner_id), false);
+  if tg_op = 'UPDATE' and new.owner_id is not distinct from old.owner_id then
+    -- Kilit yok: ilan satırı zaten kilitli; profili beklemek profiles_propagate_edu ile kilitlenirdi.
+    -- Profil aynı anda değişiyorsa propagate bu satırı commit sonrası yeniden günceller.
+    select p.edu_verified into v_verified from public.profiles p where p.id = new.owner_id;
+  else
+    -- Yeni ilan/sahip: propagate bu satırı henüz göremez, eşzamanlı profil değişimi beklenir.
+    select p.edu_verified into v_verified from public.profiles p where p.id = new.owner_id for share;
+  end if;
+  new.owner_edu_verified := coalesce(v_verified, false);
   return new;
 end;
 $$;

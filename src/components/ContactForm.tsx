@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
-import { LIMITS, validateContactForm } from "@/lib/validation";
+import { LIMITS, charLength, validateContactForm } from "@/lib/validation";
 
 type Field = "name" | "email" | "topic" | "message";
 type Status = { tone: "error" | "success"; text: string; field?: Field } | null;
@@ -71,14 +71,14 @@ export function ContactForm() {
           {status.text}
         </Alert>
       )}
-      <div className="grid gap-5 sm:grid-cols-2">
+      {/* Locked while sending: success clears the message, which would drop edits made meanwhile. */}
+      <fieldset disabled={sending} className="grid min-w-0 gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="c-ad">Adın</Label>
           <Input
             id="c-ad" {...invalid("name")}
             autoComplete="name"
             required
-            maxLength={LIMITS.name}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -110,7 +110,6 @@ export function ContactForm() {
             id="c-mesaj"
             rows={5}
             required
-            maxLength={LIMITS.contactMessage}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             aria-invalid={status?.field === "message" || undefined}
@@ -119,7 +118,7 @@ export function ContactForm() {
           <p id="c-mesaj-ipucu" className="mt-1.5 text-sm text-ink-2">
             En az 10 karakter.{" "}
             <span className="tabular-nums">
-              {message.length}/{LIMITS.contactMessage}
+              {charLength(message)}/{LIMITS.contactMessage}
             </span>
           </p>
         </div>
@@ -131,11 +130,11 @@ export function ContactForm() {
           .
         </p>
         <div className="sm:col-span-2">
-          <Button type="submit" disabled={sending}>
+          <Button type="submit">
             {sending ? "Gönderiliyor…" : "Mesajı gönder"}
           </Button>
         </div>
-      </div>
+      </fieldset>
     </form>
   );
 }

@@ -30,6 +30,9 @@ grant execute on function pg_temp.expect_fail(text, text), pg_temp.expect_true(b
   to anon, authenticated;
 
 -- ---------------------------------------------------------------- hazırlık (postgres olarak)
+-- Sayım ve sınır kontrolleri mevcut mesajlardan etkilenmesin; sondaki ROLLBACK geri getirir.
+delete from public.contact_messages;
+
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000006a1', 'ogr@uni.edu.tr',       now(), '{"username":"v6_edu"}'),
   ('00000000-0000-0000-0000-0000000006a2', 'ogr2@ogr.uni.edu.tr',  null,  '{"username":"v6_unconfirmed"}'),
@@ -161,6 +164,23 @@ update public.contact_messages set status = 'done' where true;
 select pg_temp.expect_true(
   (select count(*) > 0 and bool_and(status = 'done') from public.contact_messages),
   'ekip mesaj durumunu değiştirebilir');
+reset role;
+
+-- ---------------------------------------------------------------- yayıncı başvurusu yalnız RPC ile
+insert into public.publisher_applications (id, user_id, applicant_type, organization_name, city_slug, phone, note) values
+  ('60000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000006a2', 'isveren', 'V6 Org', 'kirsehir', '05550000000', ''),
+  ('60000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000006a4', 'isveren', 'V6 Org 2', 'kirsehir', '05550000000', '');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000006a5","role":"authenticated"}', true);
+select pg_temp.expect_fail(
+  $q$update public.publisher_applications set status = 'approved' where id = '60000000-0000-0000-0000-0000000000a1'$q$,
+  'ekip başvuru durumunu RPC dışında değiştiremez');
+select pg_temp.expect_true(
+  public.decide_publisher_application('60000000-0000-0000-0000-0000000000a1', true) = 'publisher',
+  'RPC onayı çalışır');
+select pg_temp.expect_true(
+  public.decide_publisher_application('60000000-0000-0000-0000-0000000000a2', false) = 'student',
+  'RPC reddi çalışır');
 reset role;
 
 rollback;

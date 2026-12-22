@@ -238,6 +238,11 @@ export interface ContactFormValue {
   message: string;
 }
 
+/** Code points, like Postgres char_length (an emoji is 1, not 2 UTF-16 units). */
+export function charLength(value: string): number {
+  return [...value].length;
+}
+
 /** Same limits as the contact_messages table and submit_contact_message RPC (migration v6). */
 export function validateContactForm(input: {
   name: string;
@@ -246,7 +251,7 @@ export function validateContactForm(input: {
   message: string;
 }): Result<ContactFormValue> & { field?: "name" | "email" | "topic" | "message" } {
   const name = input.name.trim();
-  if (name.length < 2 || name.length > LIMITS.name) {
+  if (charLength(name) < 2 || charLength(name) > LIMITS.name) {
     return { ok: false, field: "name", error: `Adın 2 ile ${LIMITS.name} karakter arasında olmalı.` };
   }
   const email = input.email.trim().toLowerCase();
@@ -257,7 +262,7 @@ export function validateContactForm(input: {
     return { ok: false, field: "topic", error: "Bir konu seç." };
   }
   const message = input.message.trim();
-  if (message.length < 10 || message.length > LIMITS.contactMessage) {
+  if (charLength(message) < 10 || charLength(message) > LIMITS.contactMessage) {
     return { ok: false, field: "message", error: `Mesajın 10 ile ${LIMITS.contactMessage} karakter arasında olmalı.` };
   }
   return { ok: true, value: { name, email, topic: input.topic as ContactTopic, message } };

@@ -177,3 +177,13 @@ test("validateContactForm: trims, lowercases e-mail, enforces limits", () => {
   assert.equal(validateContactForm({ ...base, message: "kısa" }).ok, false);
   assert.equal(validateContactForm({ ...base, message: "x".repeat(2001) }).ok, false);
 });
+
+test("validateContactForm counts code points like Postgres char_length", () => {
+  const base = { name: "Ayşe", email: "a@b.co", topic: "soru", message: "Yeterince uzun mesaj." };
+  assert.equal(validateContactForm({ ...base, message: "Merhaba 😀" }).ok, false); // 9
+  assert.equal(validateContactForm({ ...base, message: "Merhaba 😀!" }).ok, true);
+  assert.equal(validateContactForm({ ...base, message: "😀".repeat(2000) }).ok, true);
+  assert.equal(validateContactForm({ ...base, message: "😀".repeat(2001) }).ok, false);
+  assert.equal(validateContactForm({ ...base, name: "😀" }).ok, false);
+  assert.equal(validateContactForm({ ...base, name: "😀".repeat(100) }).ok, true);
+});

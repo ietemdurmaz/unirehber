@@ -16,6 +16,7 @@
 --    (uzunluk kontrolü; giriş yapanlara hesap başına saatte 5, anonimlere e-posta başına saatte 3
 --    ve tüm anonim mesajlara 10 dakikada 30 sınırı).
 --    Okuma/güncelleme/silme yalnız ekip (is_staff).
+-- 5. publisher_applications: doğrudan UPDATE kapatılır; onay/red yalnız decide_publisher_application ile.
 
 begin;
 
@@ -127,9 +128,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_verified boolean;
 begin
-  new.owner_edu_verified := coalesce(
-    (select p.edu_verified from public.profiles p where p.id = new.owner_id), false);
+  if tg_op = 'UPDATE' and new.owner_id is not distinct from old.owner_id then
+    -- Kilit yok: ilan satırı zaten kilitli; profili beklemek profiles_propagate_edu ile kilitlenirdi.
+    -- Profil aynı anda değişiyorsa propagate bu satırı commit sonrası yeniden günceller.
+    select p.edu_verified into v_verified from public.profiles p where p.id = new.owner_id;
+  else
+    -- Yeni ilan/sahip: propagate bu satırı henüz göremez, eşzamanlı profil değişimi beklenir.
+    select p.edu_verified into v_verified from public.profiles p where p.id = new.owner_id for share;
+  end if;
+  new.owner_edu_verified := coalesce(v_verified, false);
   return new;
 end;
 $$;
@@ -268,5 +278,11 @@ $$;
 
 revoke execute on function public.submit_contact_message(text, text, text, text) from public;
 grant execute on function public.submit_contact_message(text, text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------- 5. başvuru kararı yalnız RPC ile
+-- Doğrudan status güncellemesi rol yükseltmesini atlayıp başvuruyu "onaylı" bırakabiliyordu.
+-- revoke kalıcıdır: v4 sonradan tekrar çalışıp politikayı geri getirse de UPDATE kapalı kalır.
+drop policy if exists "applications_update_staff" on public.publisher_applications;
+revoke update on public.publisher_applications from anon, authenticated;
 
 commit;

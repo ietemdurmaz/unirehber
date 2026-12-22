@@ -208,6 +208,13 @@ export default function AdminPage() {
             .select("id, name, email, topic, message, status, created_at")
             .order("created_at", { ascending: false })
             .limit(ADMIN_LIST_LIMIT),
+          // Unanswered messages oldest first, so none falls out of reach behind newer ones.
+          supabase
+            .from("contact_messages")
+            .select("id, name, email, topic, message, status, created_at")
+            .eq("status", "new")
+            .order("created_at", { ascending: true })
+            .limit(ADMIN_LIST_LIMIT),
           supabase
             .from("cities")
             .select("slug, name, plate_code, is_active")
@@ -221,6 +228,7 @@ export default function AdminPage() {
           { data: allReviews },
           { data: allReports },
           { data: allMessages },
+          { data: pendingMessages },
           { data: allCities },
         ] = results;
 
@@ -230,7 +238,10 @@ export default function AdminPage() {
         if (allApps) setApplications(allApps as ApplicationRow[]);
         if (allReviews) setReviews(allReviews as ReviewRow[]);
         if (allReports) setReports(allReports as ReportRow[]);
-        if (allMessages) setMessages(allMessages as MessageRow[]);
+        const byId = new Map(
+          ([...(allMessages ?? []), ...(pendingMessages ?? [])] as MessageRow[]).map((m) => [m.id, m])
+        );
+        setMessages([...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)));
         if (allCities) setCities(allCities as CityRow[]);
         if (results.some((r) => r.error)) {
           setLoadError("Bazı yönetim verileri yüklenemedi. Sayfayı yenileyip tekrar dene.");
