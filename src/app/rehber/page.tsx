@@ -40,7 +40,7 @@ export default function RehberPage() {
             key={guide.slug}
             id={guide.slug}
             aria-labelledby={`${guide.slug}-baslik`}
-            className={cn("scroll-mt-28 border-b border-line", idx % 2 === 1 && "bg-paper-2")}
+            className={cn("scroll-mt-36 border-b border-line sm:scroll-mt-28", idx % 2 === 1 && "bg-paper-2")}
           >
             <div className="shell grid gap-8 py-12 lg:grid-cols-12 lg:gap-8 lg:py-16">
               <div className="lg:col-span-5">
