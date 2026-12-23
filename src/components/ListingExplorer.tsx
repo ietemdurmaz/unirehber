@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PhotoSlot } from "@/app/_ui/PageIntro";
+import { ListingsFallback, PhotoSlot } from "@/app/_ui/PageIntro";
 import { ListingRow, ListingRowHeader } from "@/components/ListingCard";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
+import { FieldHint, Input, Label } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 import { fetchApprovedListings } from "@/lib/listings";
@@ -61,6 +62,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOrder>("new");
   const [view, setView] = useState<"list" | "map">("list");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -102,8 +104,8 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
     [allListings, city, selectedUniversity, type, maxPrice, query, sort, mode]
   );
 
-  const filtered =
-    city !== "all" || selectedUniversity || type !== "all" || maxPrice !== null || query.trim() !== "";
+  const activeCount = [city !== "all", !!selectedUniversity, type !== "all", maxPrice !== null, query.trim() !== ""].filter(Boolean).length;
+  const filtered = activeCount > 0;
 
   const reset = () => {
     setCity("all");
@@ -115,150 +117,129 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-10">
-      <form
-        aria-label="İlan filtreleri"
-        onSubmit={(e) => e.preventDefault()}
-        className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1"
-      >
-        <div>
-          <Label htmlFor="f-sehir">Şehir</Label>
-          <NativeSelect
-            id="f-sehir"
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setUniversitySlug("all");
-            }}
-          >
-            <option value="all">Bütün şehirler</option>
-            {PILOT_CITIES.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-
-        <div>
-          <Label htmlFor="f-kampus">Kampüs</Label>
-          <NativeSelect
-            id="f-kampus"
-            value={selectedUniversity ? universitySlug : "all"}
-            onChange={(e) => setUniversitySlug(e.target.value)}
-            aria-describedby={campusHintText ? "f-kampus-ipucu" : undefined}
-          >
-            <option value="all">Bütün kampüsler</option>
-            {city === "all"
-              ? PILOT_CITIES.map((c) => (
-                  <optgroup key={c.slug} label={c.name}>
-                    {c.universities.map((u) => (
-                      <option key={u.slug} value={u.slug}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))
-              : universities.map((u) => (
-                  <option key={u.slug} value={u.slug}>
-                    {u.name}
-                  </option>
-                ))}
-          </NativeSelect>
-          {campusHintText && <FieldHint id="f-kampus-ipucu">{campusHintText}</FieldHint>}
-        </div>
-
-        {TYPES_BY_MODE[mode].length > 0 && (
+    <div className="grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="border-b border-line py-4 lg:border-b-0 lg:border-r lg:py-8 lg:pr-8">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          aria-controls="ilan-filtreleri"
+          className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between lg:hidden")}
+        >
+          <span>
+            Filtreler
+            {activeCount > 0 && <span className="ml-2 font-mono text-xs text-ink-2">{activeCount} seçili</span>}
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" className={cn("h-4 w-4 transition-transform", filtersOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </button>
+        <form
+          id="ilan-filtreleri"
+          aria-label="İlan filtreleri"
+          onSubmit={(e) => e.preventDefault()}
+          className={cn("content-start gap-4 pt-4 sm:grid-cols-2 lg:grid lg:grid-cols-1 lg:pt-0", filtersOpen ? "grid" : "hidden")}
+        >
           <div>
-            <Label htmlFor="f-tip">Ne arıyorsun?</Label>
-            <NativeSelect id="f-tip" value={type} onChange={(e) => setType(parseTypeFilter(e.target.value))}>
-              <option value="all">Hepsi</option>
-              {TYPES_BY_MODE[mode].map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABELS[t]}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        )}
-
-        {mode !== "part-time" && (
-          <div>
-            <Label htmlFor="f-butce">En fazla aylık kira (₺)</Label>
-            <Input
-              id="f-butce"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={500}
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              placeholder="Örnek: 9000"
-              className="tabular-nums"
+            <Label htmlFor="f-sehir">Şehir</Label>
+            <Select
+              id="f-sehir"
+              value={city}
+              onValueChange={(v) => {
+                setCity(v);
+                setUniversitySlug("all");
+              }}
+              options={[
+                { value: "all", label: "Bütün şehirler" },
+                ...PILOT_CITIES.map((c) => ({ value: c.slug, label: c.name })),
+              ]}
             />
           </div>
-        )}
 
-        <div className="sm:col-span-2 lg:col-span-1">
-          <Label htmlFor="f-ara">Kelime ara</Label>
-          <Input
-            id="f-ara"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Mahalle, sokak, başlık"
-          />
-        </div>
+          <div>
+            <Label htmlFor="f-kampus">Kampüs</Label>
+            <Select
+              id="f-kampus"
+              value={selectedUniversity ? universitySlug : "all"}
+              onValueChange={setUniversitySlug}
+              aria-describedby={campusHintText ? "f-kampus-ipucu" : undefined}
+              options={[
+                { value: "all", label: "Bütün kampüsler" },
+                ...(city === "all" ? [] : universities.map((u) => ({ value: u.slug, label: u.name }))),
+              ]}
+              groups={
+                city === "all"
+                  ? PILOT_CITIES.map((c) => ({
+                      label: c.name,
+                      options: c.universities.map((u) => ({ value: u.slug, label: u.name })),
+                    }))
+                  : undefined
+              }
+            />
+            {campusHintText && <FieldHint id="f-kampus-ipucu">{campusHintText}</FieldHint>}
+          </div>
 
-        {mode !== "part-time" && (
-          <FieldHint className="mt-0 sm:col-span-2 lg:hidden">
-            Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
-          </FieldHint>
-        )}
-        {mode !== "part-time" && (
-          <fieldset disabled className="hidden gap-4 border-t border-line pt-4 lg:grid">
-            <legend className="sr-only">Henüz açılmayan filtreler</legend>
+          {TYPES_BY_MODE[mode].length > 0 && (
             <div>
-              <Label htmlFor="f-ulasim" className="text-ink-2">
-                Kampüse en fazla
-              </Label>
-              <NativeSelect id="f-ulasim" defaultValue="">
-                <option value="">Yakında</option>
-              </NativeSelect>
+              <Label htmlFor="f-tip">Ne arıyorsun?</Label>
+              <Select
+                id="f-tip"
+                value={type}
+                onValueChange={(v) => setType(parseTypeFilter(v))}
+                options={[
+                  { value: "all", label: "Hepsi" },
+                  ...TYPES_BY_MODE[mode].map((t) => ({ value: t, label: TYPE_LABELS[t] })),
+                ]}
+              />
             </div>
+          )}
+
+          {mode !== "part-time" && (
             <div>
-              <Label htmlFor="f-esya" className="text-ink-2">
-                Eşya
-              </Label>
-              <NativeSelect id="f-esya" defaultValue="">
-                <option value="">Yakında</option>
-              </NativeSelect>
+              <Label htmlFor="f-butce">En fazla aylık kira (₺)</Label>
+              <Input
+                id="f-butce"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={500}
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                placeholder="Örnek: 9000"
+                className="tabular-nums"
+              />
             </div>
-            <div>
-              <Label htmlFor="f-arkadas" className="text-ink-2">
-                Ev arkadaşı tercihi
-              </Label>
-              <NativeSelect id="f-arkadas" defaultValue="">
-                <option value="">Yakında</option>
-              </NativeSelect>
-            </div>
-            <FieldHint className="mt-0">
-              Bu üç filtre, ilanlara ulaşım süresi, eşya ve ev arkadaşı bilgisi eklenince açılacak.
+          )}
+
+          <div className="sm:col-span-2 lg:col-span-1">
+            <Label htmlFor="f-ara">Kelime ara</Label>
+            <Input
+              id="f-ara"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Mahalle, sokak, başlık"
+            />
+          </div>
+
+          {mode !== "part-time" && (
+            <FieldHint className="mt-0 border-t border-line pt-4 sm:col-span-2 lg:col-span-1">
+              Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
             </FieldHint>
-          </fieldset>
-        )}
-      </form>
+          )}
+        </form>
+      </div>
 
-      <section aria-labelledby="sonuc-baslik" className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <h2 id="sonuc-baslik" className="font-sans text-[15px] font-normal tracking-normal text-ink-2" aria-live="polite">
+      <section aria-labelledby="sonuc-baslik" className="min-w-0 py-4 lg:py-8 lg:pl-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+          <h2 id="sonuc-baslik" className="text-sm font-normal tracking-normal text-ink-2" aria-live="polite">
             {loading ? (
               "İlanlar yükleniyor…"
             ) : loadError ? (
               "İlanlar yüklenemedi"
             ) : (
               <>
-                <strong className="font-semibold tabular-nums text-ink">{results.length}</strong> ilan
+                <strong className="font-mono font-medium tabular-nums text-ink">{results.length}</strong> ilan
               </>
             )}
           </h2>
@@ -268,20 +249,19 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
                 Filtreleri temizle
               </Button>
             )}
-            <label htmlFor="f-sira" className="sr-only">
-              Sıralama
-            </label>
-            <NativeSelect
+            <Select
               id="f-sira"
+              aria-label="Sıralama"
               value={sort}
-              onChange={(e) => setSort(e.target.value as SortOrder)}
-              className="h-9 w-auto text-sm"
-            >
-              <option value="new">En yeni</option>
-              <option value="price-asc">Ucuzdan pahalıya</option>
-              <option value="price-desc">Pahalıdan ucuza</option>
-            </NativeSelect>
-            <div role="group" aria-label="Görünüm" className="flex rounded-md border border-line-strong p-0.5">
+              onValueChange={(v) => setSort(v as SortOrder)}
+              className="h-8 w-auto gap-3 text-[13px]"
+              options={[
+                { value: "new", label: "En yeni" },
+                { value: "price-asc", label: "Ucuzdan pahalıya" },
+                { value: "price-desc", label: "Pahalıdan ucuza" },
+              ]}
+            />
+            <div role="group" aria-label="Görünüm" className="flex h-8 rounded-md border border-line-strong p-0.5">
               {(["list", "map"] as const).map((v) => (
                 <button
                   key={v}
@@ -289,8 +269,8 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
                   aria-pressed={view === v}
                   onClick={() => setView(v)}
                   className={cn(
-                    "h-8 rounded px-3 text-sm",
-                    view === v ? "bg-ink text-white" : "text-ink-2 hover:text-ink"
+                    "rounded px-2.5 text-[13px] transition-colors",
+                    view === v ? "bg-paper-3 font-medium text-ink" : "text-ink-2 hover:text-ink"
                   )}
                 >
                   {v === "list" ? "Liste" : "Harita"}
@@ -303,24 +283,16 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
         {view === "map" ? (
           <PhotoSlot
             label="[YER TUTUCU: harita görünümü. Harita servisi bağlanınca ilanlar burada konumlarıyla görünecek.]"
-            className="mt-6 aspect-[4/3] w-full text-sm sm:aspect-[16/9]"
+            className="aspect-[4/3] w-full sm:aspect-[16/9]"
           />
         ) : loading ? (
-          <div role="status" className="mt-0">
-            <span className="sr-only">İlanlar yükleniyor…</span>
-            <ul aria-hidden="true">
-              {[0, 1, 2].map((n) => (
-                <li key={n} className="h-28 animate-pulse border-b border-line bg-paper-2/60" />
-              ))}
-            </ul>
-          </div>
+          <ListingsFallback rows={3} />
         ) : loadError ? (
-          <Alert tone="error" className="mt-6">
+          <Alert tone="error" className="flex flex-wrap items-center justify-between gap-3">
             İlanlar yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.
             <Button
               variant="outline"
               size="sm"
-              className="ml-3"
               onClick={() => {
                 setLoading(true);
                 setReloadKey((k) => k + 1);
@@ -330,16 +302,16 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             </Button>
           </Alert>
         ) : results.length === 0 ? (
-          <div className="py-12">
-            <p className="text-lg font-semibold text-ink">
+          <div className="rounded-lg border border-dashed border-line-2 px-6 py-12 text-center">
+            <p className="text-base font-medium text-ink">
               {allListings.length === 0 ? "Henüz yayında ilan yok." : "Bu filtrelere uyan ilan yok."}
             </p>
-            <p className="mt-2 max-w-prose text-ink-2">
+            <p className="mx-auto mt-2 max-w-prose text-sm text-ink-2">
               {allListings.length === 0
                 ? "Pilot sürümdeyiz ve örnek ilan göstermiyoruz. İlk ilanlar, başvurusu incelenen ev sahiplerinden gelecek."
                 : "Bütçeyi artırmayı ya da başka bir kampüs seçmeyi dene."}
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
               {filtered ? (
                 <Button variant="outline" onClick={reset}>
                   Filtreleri temizle

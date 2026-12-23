@@ -13,20 +13,20 @@ export const metadata: Metadata = {
 
 export default function IletisimPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+    <>
       <PageIntro title="İletişim">
         Soru, öneri, iş birliği ya da KVKK talebi için yaz. Şüpheli bir ilanı, ilan sayfasındaki
         “İlanı bildir” bağlantısıyla iletmen daha hızlı sonuç verir.
       </PageIntro>
 
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
-        <section aria-labelledby="form-baslik" className="border-t border-ink pt-6">
-          <h2 id="form-baslik" className="text-2xl font-bold text-ink">
+      <div className="shell grid lg:grid-cols-12">
+        <section aria-labelledby="form-baslik" className="py-10 lg:col-span-7 lg:border-r lg:border-line lg:py-14 lg:pr-8">
+          <h2 id="form-baslik" className="text-xl text-ink">
             İletişim formu
           </h2>
           <Alert tone="info" className="mt-4">
             Bu form henüz mesaj iletmiyor; mesajları saklayacak altyapı hazır olunca açılacak. O
-            zamana kadar bize sağdaki adresten ulaş.
+            zamana kadar bize bu sayfadaki adresten ulaş.
           </Alert>
           <form aria-describedby="form-baslik" className="mt-6">
             <fieldset disabled className="grid gap-5 sm:grid-cols-2">
@@ -59,29 +59,32 @@ export default function IletisimPage() {
           </form>
         </section>
 
-        <section aria-labelledby="adres-baslik" className="border-t border-ink pt-6">
-          <h2 id="adres-baslik" className="text-2xl font-bold text-ink">
+        <section aria-labelledby="adres-baslik" className="border-t border-line py-10 lg:col-span-5 lg:border-t-0 lg:py-14 lg:pl-8">
+          <h2 id="adres-baslik" className="text-xl text-ink">
             Doğrudan ulaşım
           </h2>
-          <dl className="mt-4 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-[15px]">
-            <dt className="text-ink-2">E-posta</dt>
-            <dd className="text-ink">{COMPANY.email}</dd>
-            <dt className="text-ink-2">Telefon</dt>
-            <dd className="text-ink">{COMPANY.phone}</dd>
-            <dt className="text-ink-2">KEP</dt>
-            <dd className="text-ink">{COMPANY.kep}</dd>
-            <dt className="text-ink-2">Adres</dt>
-            <dd className="text-ink">{COMPANY.address}</dd>
+          <dl className="mt-4 divide-y divide-line border-y border-line text-sm">
+            {[
+              ["E-posta", COMPANY.email, true],
+              ["Telefon", COMPANY.phone, true],
+              ["KEP", COMPANY.kep, true],
+              ["Adres", COMPANY.address, false],
+            ].map(([k, v, mono]) => (
+              <div key={String(k)} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 py-3">
+                <dt className="text-ink-2">{k}</dt>
+                <dd className={mono ? "font-mono text-[13px] text-ink [overflow-wrap:anywhere]" : "text-ink"}>{v}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="mt-6 border-t border-line pt-4 text-[15px] leading-relaxed text-ink-2">
+          <p className="mt-6 text-sm leading-relaxed text-ink-2">
             Ev sahibi ya da apart olarak ilan vermek istiyorsan{" "}
-            <Link href="/ev-sahipleri#basvuru" className="text-accent underline">
+            <Link href="/ev-sahipleri#basvuru" className="text-accent underline hover:text-accent-hover">
               başvuru formunu
             </Link>{" "}
             kullan.
           </p>
         </section>
       </div>
-    </div>
+    </>
   );
 }

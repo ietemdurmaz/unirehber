@@ -15,15 +15,15 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
       : null;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+    <section className="shell py-16 lg:py-28">
       <div role="alert" className="max-w-xl">
-        <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] font-bold leading-[1.1] text-ink">
+        <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] leading-[1.05] text-ink">
           Bu sayfa yüklenemedi
         </h1>
-        <p className="mt-4 text-lg leading-relaxed text-ink-2">
+        <p className="mt-4 text-base leading-relaxed text-ink-2 sm:text-lg">
           Bir şeyler ters gitti. Tekrar dene; sorun sürerse bize yaz.
         </p>
-        {digest && <p className="mt-2 text-sm text-ink-2">Hata kodu: {digest}</p>}
+        {digest && <p className="mt-2 font-mono text-xs text-ink-2">Hata kodu: {digest}</p>}
         <div className="mt-8 flex flex-wrap gap-2">
           <Button onClick={() => retry()}>Tekrar dene</Button>
           <Link href="/iletisim" className={buttonVariants({ variant: "outline" })}>

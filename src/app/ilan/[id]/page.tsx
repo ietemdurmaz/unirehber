@@ -3,10 +3,10 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PhotoSlot } from "@/app/_ui/PageIntro";
+import { PhotoSlot, RailMarks } from "@/app/_ui/PageIntro";
+import { ListingPrice } from "@/components/ListingCard";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { buttonVariants } from "@/components/ui/button";
-import { formatPrice } from "@/data/pilotData";
 import { SITE_NAME } from "@/data/site";
 import { fetchListingById, fetchPublicListingById } from "@/lib/listings";
 import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
@@ -55,9 +55,9 @@ export async function generateMetadata({ params }: IlanDetayPageProps): Promise<
 
 function MessageCard({ title, text }: { title: string; text: string }) {
   return (
-    <div role="alert" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <h1 className="text-3xl font-bold text-ink">{title}</h1>
-      <p className="mt-3 max-w-xl text-lg text-ink-2">{text}</p>
+    <div role="alert" className="shell py-16 lg:py-24">
+      <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight text-ink">{title}</h1>
+      <p className="mt-3 max-w-xl text-base text-ink-2 sm:text-lg">{text}</p>
       <Link href="/kesfet" className={`${buttonVariants({ variant: "outline" })} mt-6`}>
         İlanlara dön
       </Link>
@@ -87,70 +87,95 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
 
   const backHref = listing.category === "part-time" ? "/is-ilanlari" : "/barinma";
   const isHousing = listing.category !== "part-time";
-  const facts: [string, React.ReactNode][] = [
-    [isHousing ? "Aylık kira" : "Ücret", formatPrice(listing.price, listing.priceUnit)],
-    ["Tür", [TYPE_LABELS[listingType(listing)], listing.subCategory].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")],
-    ["Yer", [listing.district, listing.cityName].filter(Boolean).join(", ")],
-    ["Kampüs", listing.university],
-    ["Kampüse ulaşım", listing.distanceToCampus || "Belirtilmedi"],
-    ...(isHousing
-      ? ([
-          ["Faturalar", "Belirtilmedi, ilan sahibine sor"],
-          ["Eşya", "Belirtilmedi, ilan sahibine sor"],
-        ] as [string, React.ReactNode][])
-      : []),
-    ["Yayın tarihi", listing.postedAt],
-  ];
+  const place = [listing.district, listing.cityName].filter(Boolean).join(", ");
+  const kind = [TYPE_LABELS[listingType(listing)], listing.subCategory].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+  // Unknown facts are left out instead of printing "not specified" rows.
+  const facts = (
+    [
+      ["Tür", kind],
+      ["Yer", place],
+      ["Kampüs", listing.university],
+      ["Kampüse ulaşım", listing.distanceToCampus],
+      ["Yayın tarihi", listing.postedAt],
+    ] as const
+  ).filter(([, v]) => v);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
-      <Link href={backHref} className="text-[15px] text-accent underline hover:text-accent-hover">
-        İlanlara dön
-      </Link>
-
-      <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-        <div className="min-w-0">
-          <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] font-bold leading-[1.15] text-ink">
+    <>
+      <div className="border-b border-line">
+        <div className="shell relative pb-8 pt-6 lg:pb-10">
+          <Link
+            href={backHref}
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M10 3.5 5.5 8l4.5 4.5" />
+            </svg>
+            İlanlara dön
+          </Link>
+          <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+            <span className="rounded border border-line-2 px-1.5 py-px text-xs font-medium text-ink">
+              {TYPE_LABELS[listingType(listing)]}
+            </span>
+            {place}
+          </p>
+          <h1 className="mt-3 max-w-[30ch] text-[clamp(1.75rem,4.5vw,2.75rem)] leading-[1.1] text-ink">
             {listing.title}
           </h1>
-          <PhotoSlot
-            label="[YER TUTUCU: ilan fotoğrafları]"
-            className="mt-6 aspect-[16/10] w-full rounded-md text-sm"
-          />
-          <section aria-labelledby="aciklama" className="mt-8">
-            <h2 id="aciklama" className="text-xl font-semibold text-ink">
+          {listing.university && <p className="mt-3 text-ink-2">{listing.university}</p>}
+          <RailMarks />
+        </div>
+      </div>
+
+      <div className="shell grid lg:grid-cols-12">
+        <div className="min-w-0 py-8 lg:col-span-8 lg:border-r lg:border-line lg:py-10 lg:pr-8">
+          <PhotoSlot label="[YER TUTUCU: ilan fotoğrafları]" className="aspect-[16/10] w-full" />
+          <section aria-labelledby="aciklama" className="mt-10">
+            <h2 id="aciklama" className="text-lg text-ink">
               Açıklama
             </h2>
-            <p className="mt-3 max-w-[65ch] whitespace-pre-line text-[17px] leading-relaxed text-ink-2">
+            <p className="mt-3 max-w-[65ch] whitespace-pre-line text-base leading-relaxed text-ink-2">
               {listing.description}
             </p>
           </section>
         </div>
 
-        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-          <dl className="border-t border-ink text-[15px]">
-            {facts.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 border-b border-line py-3">
-                <dt className="text-ink-2">{k}</dt>
-                <dd className={k === "Aylık kira" || k === "Ücret" ? "font-semibold tabular-nums text-ink" : "text-ink"}>
-                  {v}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <aside aria-label="İlan bilgileri ve iletişim" className="min-w-0 border-t border-line py-8 lg:col-span-4 lg:border-t-0 lg:py-10 lg:pl-8">
+          <div className="space-y-6 lg:sticky lg:top-24">
+            <div>
+              <p className="text-[13px] text-ink-2">{isHousing ? "Aylık kira" : "Ücret"}</p>
+              <ListingPrice listing={listing} className="mt-1 text-2xl tracking-[-0.02em]" />
+            </div>
 
-          <section aria-labelledby="iletisim" className="mt-6">
-            <h2 id="iletisim" className="font-sans text-sm font-medium tracking-normal text-ink-2">
-              İlan sahibi
-            </h2>
-            <p className="mt-1 text-lg font-semibold text-ink">{listing.contactName}</p>
-            <p className="tabular-nums text-ink-2">{listing.contactPhone}</p>
-          </section>
+            <dl className="divide-y divide-line border-y border-line text-sm">
+              {facts.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2.5">
+                  <dt className="text-ink-2">{k}</dt>
+                  <dd className={k === "Yayın tarihi" ? "font-mono text-[13px] text-ink" : "text-ink"}>
+                    {v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {isHousing && (
+              <p className="text-[13px] leading-relaxed text-ink-2">
+                Faturaları, depozitoyu ve eşya durumunu ilan sahibine yazılı sor.
+              </p>
+            )}
 
-          <ListingInteractions listingId={listing.id} contactPhone={listing.contactPhone} />
+            <section aria-labelledby="iletisim" className="rounded-lg border border-line p-4">
+              <h2 id="iletisim" className="text-[13px] font-normal tracking-normal text-ink-2">
+                İlan sahibi
+              </h2>
+              <p className="mt-1 text-base font-medium text-ink">{listing.contactName}</p>
+              <p className="font-mono text-sm tabular-nums text-ink-2">{listing.contactPhone}</p>
+            </section>
+
+            <ListingInteractions listingId={listing.id} contactPhone={listing.contactPhone} />
+          </div>
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -158,10 +183,17 @@ export default function IlanDetayPage({ params }: IlanDetayPageProps) {
   return (
     <Suspense
       fallback={
-        <div role="status" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div role="status">
           <span className="sr-only">İlan yükleniyor…</span>
-          <div aria-hidden="true" className="h-10 w-2/3 animate-pulse rounded bg-paper-2" />
-          <div aria-hidden="true" className="mt-6 aspect-[16/10] w-full max-w-3xl animate-pulse rounded-md bg-paper-2" />
+          <div aria-hidden="true" className="border-b border-line">
+            <div className="shell space-y-4 pb-10 pt-16">
+              <div className="h-4 w-40 animate-pulse rounded bg-paper-3" />
+              <div className="h-10 w-2/3 animate-pulse rounded bg-paper-3" />
+            </div>
+          </div>
+          <div aria-hidden="true" className="shell py-10">
+            <div className="aspect-[16/10] w-full animate-pulse rounded-md bg-paper-3 lg:w-2/3" />
+          </div>
         </div>
       }
     >

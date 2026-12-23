@@ -211,7 +211,7 @@ export function ListingInteractions({
   };
 
   return (
-    <div className="mt-6 space-y-6">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-2">
         {telPhone && (
           <>
@@ -259,7 +259,7 @@ export function ListingInteractions({
             İlanı bildir
           </Button>
         ) : (
-          <p className="text-[15px] text-ink-2">
+          <p className="text-sm text-ink-2">
             Şüpheli bir ilan mı?{" "}
             <Link href={loginHref} className="text-accent underline">
               Giriş yapıp bildir
@@ -290,10 +290,10 @@ export function ListingInteractions({
         )}
       </div>
 
-      <section aria-labelledby="yorumlar" className="border-t border-ink pt-4">
-        <h2 id="yorumlar" className="text-lg font-semibold text-ink">
+      <section aria-labelledby="yorumlar" className="border-t border-line pt-5">
+        <h2 id="yorumlar" className="text-base text-ink">
           Öğrenci yorumları{" "}
-          {!reviewsLoading && <span className="font-normal tabular-nums text-ink-2">({reviews.length})</span>}
+          {!reviewsLoading && <span className="font-mono text-sm font-normal tabular-nums text-ink-2">{reviews.length}</span>}
         </h2>
 
         {userId ? (
@@ -311,7 +311,7 @@ export function ListingInteractions({
                       onChange={() => setRating(n)}
                       className="peer sr-only"
                     />
-                    <span className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-line-strong text-[15px] tabular-nums text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+                    <span className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-line-strong font-mono text-sm tabular-nums text-ink hover:bg-paper-3 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
                       {n}
                     </span>
                   </label>
@@ -334,7 +334,7 @@ export function ListingInteractions({
             </Button>
           </form>
         ) : (
-          <p className="mt-2 text-[15px] text-ink-2">
+          <p className="mt-2 text-sm text-ink-2">
             Yorum yazmak için{" "}
             <Link href={loginHref} className="text-accent underline">
               giriş yap
@@ -344,20 +344,20 @@ export function ListingInteractions({
         )}
 
         {reviewsLoading ? (
-          <p role="status" className="mt-4 text-[15px] text-ink-2">
+          <p role="status" className="mt-4 text-sm text-ink-2">
             Yorumlar yükleniyor…
           </p>
         ) : reviews.length === 0 ? (
-          <p className="mt-4 text-[15px] text-ink-2">Henüz yorum yok.</p>
+          <p className="mt-4 text-sm text-ink-2">Henüz yorum yok.</p>
         ) : (
           <ul className="mt-4 border-t border-line">
             {reviews.map((rev) => (
               <li key={rev.id} className="border-b border-line py-3">
-                <p className="flex justify-between text-sm text-ink-2">
+                <p className="flex justify-between font-mono text-xs text-ink-2">
                   <span className="tabular-nums">Puan {rev.rating}/5</span>
                   <span className="tabular-nums">{new Date(rev.created_at).toLocaleDateString("tr-TR")}</span>
                 </p>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink">{rev.comment}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink">{rev.comment}</p>
               </li>
             ))}
           </ul>

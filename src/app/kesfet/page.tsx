@@ -18,13 +18,15 @@ async function Content({ searchParams }: Props) {
 
 export default function KesfetPage({ searchParams }: Props) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
+    <>
       <PageIntro title="İlanlar">
         Şehri, kampüsü ve bütçeni seç. Üye olmadan bakabilirsin.
       </PageIntro>
-      <Suspense fallback={<ListingsFallback />}>
-        <Content searchParams={searchParams} />
-      </Suspense>
-    </div>
+      <div className="shell">
+        <Suspense fallback={<div className="py-8"><ListingsFallback /></div>}>
+          <Content searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </>
   );
 }

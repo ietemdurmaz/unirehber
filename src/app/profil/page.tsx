@@ -195,7 +195,7 @@ export default function ProfilPage() {
 
   if (state === "loading") {
     return (
-      <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-ink-2 sm:px-6">
+      <p role="status" className="shell py-16 text-ink-2">
         Profil yükleniyor…
       </p>
     );
@@ -203,7 +203,7 @@ export default function ProfilPage() {
 
   if (state === "error") {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <div className="shell py-16">
         <Alert tone="error" className="max-w-xl">
           Profil yüklenemedi. Sayfayı yenileyip tekrar dene.
         </Alert>
@@ -213,8 +213,8 @@ export default function ProfilPage() {
 
   if (state === "guest") {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h1 className="text-3xl font-bold text-ink">Profil</h1>
+      <div className="shell py-16">
+        <h1 className="text-[2rem] leading-tight text-ink">Profil</h1>
         <p className="mt-2 text-ink-2">Favorilerini ve ilanlarını görmek için giriş yap.</p>
         <div className="mt-6 flex gap-2">
           <Link href="/giris?next=%2Fprofil" className={buttonVariants()}>
@@ -235,11 +235,11 @@ export default function ProfilPage() {
     : [...WRITABLE_CITIES, { slug: savedCity, name: cityName(savedCity) }];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-5">
+    <div className="shell pb-16 pt-10 lg:pt-14">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div>
-          <h1 className="text-3xl font-bold text-ink">{fullName || (username ? `@${username}` : "Profil")}</h1>
-          <p className="mt-1 text-ink-2">
+          <h1 className="text-[2rem] leading-tight text-ink">{fullName || (username ? `@${username}` : "Profil")}</h1>
+          <p className="mt-1 text-sm text-ink-2">
             {username && `@${username} · `}
             {ROLE_HIERARCHY[role].label}
           </p>
@@ -267,8 +267,8 @@ export default function ProfilPage() {
       )}
 
       <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-        <section aria-labelledby="bilgiler">
-          <h2 id="bilgiler" className="text-xl font-semibold text-ink">
+        <section aria-labelledby="bilgiler" className="self-start rounded-lg border border-line p-5 sm:p-6">
+          <h2 id="bilgiler" className="text-lg text-ink">
             Bilgilerin
           </h2>
           <form onSubmit={handleSave} noValidate className="mt-4 space-y-5">
@@ -307,8 +307,8 @@ export default function ProfilPage() {
 
         <div className="space-y-12">
           <section aria-labelledby="favoriler">
-            <h2 id="favoriler" className="text-xl font-semibold text-ink">
-              Favorilerin <span className="font-normal tabular-nums text-ink-2">({favorites.length})</span>
+            <h2 id="favoriler" className="text-lg text-ink">
+              Favorilerin <span className="ml-1 font-mono text-sm font-normal tabular-nums text-ink-2">({favorites.length})</span>
             </h2>
             {favorites.length === 0 ? (
               <p className="mt-3 text-ink-2">
@@ -325,8 +325,8 @@ export default function ProfilPage() {
                       <Link href={`/ilan/${f.id}`} className="block truncate font-medium text-ink hover:underline">
                         {f.title}
                       </Link>
-                      <p className="text-sm tabular-nums text-ink-2">
-                        {cityName(f.city_slug)} · {formatPrice(f.price, f.price_unit)}
+                      <p className="text-sm text-ink-2">
+                        {cityName(f.city_slug)} · <span className="tabular-nums">{formatPrice(f.price, f.price_unit)}</span>
                       </p>
                     </div>
                     <Button variant="ghost" size="sm" disabled={busyId === f.id} onClick={() => removeFavorite(f.id)}>
@@ -340,8 +340,8 @@ export default function ProfilPage() {
 
           {(canPublish || ownListings.length > 0) && (
             <section aria-labelledby="ilanlarim">
-              <h2 id="ilanlarim" className="text-xl font-semibold text-ink">
-                İlanların <span className="font-normal tabular-nums text-ink-2">({ownListings.length})</span>
+              <h2 id="ilanlarim" className="text-lg text-ink">
+                İlanların <span className="ml-1 font-mono text-sm font-normal tabular-nums text-ink-2">({ownListings.length})</span>
               </h2>
               {ownListings.length === 0 ? (
                 <p className="mt-3 text-ink-2">Henüz ilan vermedin.</p>

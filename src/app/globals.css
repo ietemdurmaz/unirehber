@@ -1,21 +1,25 @@
 @import "tailwindcss";
 
 /*
- * Paper ground, near-black ink, one indigo accent.
- * Green only for verification/status, red only for errors and warnings.
+ * Neutral system: white and #fafafa surfaces, near-black ink, #eaeaea hairlines.
+ * Cobalt only for links and focus, green only for verified/status, red only for errors.
+ * Control outlines use --line-strong (3:1 on white) so inputs stay identifiable (WCAG 1.4.11).
  */
 :root {
-  --paper: #faf9f6;
-  --paper-2: #f2f0eb;
+  --paper: #ffffff;
+  --paper-2: #fafafa;
+  --paper-3: #f2f2f2;
   --surface: #ffffff;
-  --line: #ddd9d0;
-  --line-strong: #8a857b;
-  --ink: #18181b;
-  --ink-2: #52525b;
-  --ink-3: #66666e;
+  --line: #eaeaea;
+  --line-2: #d6d6d6;
+  --line-strong: #8f8f8f;
+  --ink: #171717;
+  --ink-2: #5c5c5c;
+  --ink-3: #6e6e6e;
   --accent: #2b3a8c;
-  --accent-hover: #212d6e;
-  --ok: #1e5631;
+  --accent-hover: #1f2a6b;
+  --ok: #107a3a;
+  --ok-soft: #effaf3;
   --danger: #b42318;
   --danger-soft: #fdf3f2;
 }
@@ -23,8 +27,10 @@
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
   --color-surface: var(--surface);
   --color-line: var(--line);
+  --color-line-2: var(--line-2);
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -32,10 +38,27 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Page rail: one content width for every band; the 1px side lines draw the layout grid on desktop. */
+@utility shell {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 72rem;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 2rem;
+    border-inline: 1px solid var(--line);
+  }
 }
 
 @layer base {
@@ -47,13 +70,15 @@
   html {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-color: var(--line-2) transparent;
   }
 
   body {
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
     caret-color: var(--accent);
   }
 
@@ -61,10 +86,15 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.03em;
     text-wrap: balance;
     overflow-wrap: break-word;
     min-width: 0;
+  }
+
+  h1 {
+    letter-spacing: -0.04em;
   }
 
   p,
@@ -83,18 +113,23 @@
     outline-offset: 2px;
   }
 
-  .on-ink :focus-visible {
-    outline-color: #ffffff;
-  }
-
   a {
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.22em;
     text-decoration-thickness: 1px;
   }
 
   ::placeholder {
     color: var(--ink-3);
     opacity: 1;
+  }
+
+  /* Styled native select used by the account, publish and admin forms. */
+  select.select-chevron {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235c5c5c' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1rem;
   }
 }
 

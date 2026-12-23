@@ -18,7 +18,7 @@ const PRIMARY_LINKS = [
 const LISTING_PATHS = ["/kesfet", "/barinma", "/is-ilanlari", "/rehber", "/ilan"];
 
 const menuItem =
-  "flex min-h-11 items-center rounded-md px-3 text-[15px] text-ink hover:bg-paper-2";
+  "flex min-h-10 items-center rounded px-2.5 text-sm text-ink hover:bg-paper-3";
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -142,8 +142,8 @@ export function Navbar() {
 
   const navLink = (active: boolean) =>
     cn(
-      "flex h-9 items-center rounded-md px-3 text-[15px] transition-colors",
-      active ? "text-ink" : "text-ink-2 hover:text-ink"
+      "flex h-8 items-center rounded-md px-3 text-sm transition-colors duration-150",
+      active ? "text-ink" : "text-ink-2 hover:bg-paper-3 hover:text-ink"
     );
 
   return (
@@ -155,16 +155,19 @@ export function Navbar() {
       }}
       className="sticky top-0 z-40 border-b border-line bg-paper"
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+      <div className="shell flex h-16 items-center gap-3">
         <Link
           href="/"
-          className="font-display text-xl font-bold tracking-tight text-ink"
+          className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.04em] text-ink"
           aria-label="ÜniAlo ana sayfa"
         >
+          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-ink text-[13px] font-semibold tracking-normal text-white">
+            Ü
+          </span>
           ÜniAlo
         </Link>
 
-        <nav aria-label="Ana menü" className="ml-4 hidden items-center gap-0.5 lg:flex">
+        <nav aria-label="Ana menü" className="ml-3 hidden items-center gap-0.5 lg:flex">
           <div className="relative">
             <button
               type="button"
@@ -179,7 +182,7 @@ export function Navbar() {
             {open === "listings" && (
               <ul
                 id="ilanlar-menusu"
-                className="absolute left-0 top-full mt-2 w-56 rounded-md border border-line bg-surface p-1"
+                className="absolute left-0 top-full mt-2 w-56 rounded-md border border-line-2 bg-surface p-1 shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
               >
                 {LISTING_LINKS.map((item) => (
                   <li key={item.href}>
@@ -214,26 +217,26 @@ export function Navbar() {
                 onClick={() => toggle("account")}
                 aria-expanded={open === "account"}
                 aria-controls="hesap-menusu"
-                className="flex h-9 items-center gap-2 rounded-md px-2 text-sm text-ink hover:bg-paper-2"
+                className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-ink hover:bg-paper-3"
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 items-center justify-center rounded bg-ink text-xs font-semibold text-white"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-medium text-white"
                 >
                   {initial}
                 </span>
-                <span className="max-w-[9rem] truncate">@{username}</span>
+                <span className="max-w-[9rem] truncate text-ink-2">@{username}</span>
                 <Chevron open={open === "account"} />
               </button>
               {open === "account" && (
                 <div
                   id="hesap-menusu"
-                  className="absolute right-0 top-full mt-2 w-64 rounded-md border border-line bg-surface p-1"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-md border border-line-2 bg-surface p-1 shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
                 >
                   <div className="border-b border-line px-3 pb-3 pt-2">
-                    <p className="truncate font-medium text-ink">{fullName || `@${username}`}</p>
+                    <p className="truncate text-sm font-medium text-ink">{fullName || `@${username}`}</p>
                     {userRole && (
-                      <p className="text-sm text-ink-2">{ROLE_HIERARCHY[userRole].label}</p>
+                      <p className="font-mono text-xs text-ink-2">{ROLE_HIERARCHY[userRole].label}</p>
                     )}
                   </div>
                   <div className="py-1">
@@ -279,7 +282,7 @@ export function Navbar() {
             onClick={() => toggle("mobile")}
             aria-expanded={open === "mobile"}
             aria-controls="mobil-menu"
-            className="flex h-9 items-center gap-2 rounded-md border border-line-strong px-3 text-sm text-ink lg:hidden"
+            className="flex h-8 items-center gap-2 rounded-md border border-line-strong px-3 text-sm text-ink hover:bg-paper-3 lg:hidden"
           >
             {open === "mobile" ? "Kapat" : "Menü"}
           </button>
@@ -288,12 +291,12 @@ export function Navbar() {
 
       {open === "mobile" && (
         <nav id="mobil-menu" aria-label="Mobil menü" className="border-t border-line bg-paper lg:hidden">
-          <div className="mx-auto max-w-6xl px-4 pb-6 pt-2 sm:px-6">
-            <p className="pt-3 text-sm text-ink-2">İlanlar</p>
+          <div className="shell pb-6 pt-2">
+            <p className="pt-3 font-mono text-xs text-ink-3">İlanlar</p>
             <ul className="mt-1 border-t border-line">
               {LISTING_LINKS.map((item) => (
                 <li key={item.href} className="border-b border-line">
-                  <Link href={item.href} className="flex min-h-12 items-center text-base text-ink">
+                  <Link href={item.href} className="flex min-h-12 items-center text-[15px] text-ink">
                     {item.label}
                   </Link>
                 </li>
@@ -302,14 +305,14 @@ export function Navbar() {
             <ul className="mt-4 border-t border-line">
               {PRIMARY_LINKS.map((item) => (
                 <li key={item.href} className="border-b border-line">
-                  <Link href={item.href} className="flex min-h-12 items-center text-base text-ink">
+                  <Link href={item.href} className="flex min-h-12 items-center text-[15px] text-ink">
                     {item.label}
                   </Link>
                 </li>
               ))}
               {canAccessAdmin && (
                 <li className="border-b border-line">
-                  <Link href="/admin" className="flex min-h-12 items-center text-base text-ink">
+                  <Link href="/admin" className="flex min-h-12 items-center text-[15px] text-ink">
                     Yönetim paneli
                   </Link>
                 </li>
