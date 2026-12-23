@@ -6,7 +6,7 @@ import { COMPANY } from "@/data/site";
 
 export const metadata: Metadata = {
   title: "İletişim",
-  description: "Soru, öneri, KVKK talebi ya da şüpheli ilan bildirimi için ÜniAlo'ya ulaş.",
+  description: "Soru, öneri, KVKK talebi ya da şüpheli ilan bildirimi için ÜniAlo’ya ulaş.",
 };
 
 export default function IletisimPage() {

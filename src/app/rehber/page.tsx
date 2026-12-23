@@ -18,7 +18,7 @@ export default function RehberPage() {
         Taşınmadan önce kampüsleri, öğrencilerin çok kaldığı mahalleleri ve ulaşımı öğren.
       </PageIntro>
 
-      <nav aria-label="Şehirler" className="sticky top-16 z-30 border-b border-line bg-paper">
+      <nav aria-label="Şehirler" className="sticky top-[var(--nav-h)] z-30 border-b border-line bg-paper">
         <ul className="shell flex flex-wrap gap-1 py-2">
           {CITY_GUIDES.map((guide) => (
             <li key={guide.slug} className="shrink-0">

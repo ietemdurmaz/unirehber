@@ -55,7 +55,7 @@ export default async function YasalSayfa({ params }: Props) {
                     <Link
                       href={`/yasal/${item.slug}`}
                       aria-current={current ? "page" : undefined}
-                      className={`flex min-h-9 items-center rounded-md px-2.5 text-sm transition-colors ${
+                      className={`flex min-h-9 items-center rounded-md px-2.5 max-lg:min-h-11 text-sm transition-colors ${
                         current ? "bg-paper-3 font-medium text-ink" : "text-ink-2 hover:bg-paper-3 hover:text-ink"
                       }`}
                     >

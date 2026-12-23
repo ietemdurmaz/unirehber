@@ -19,6 +19,7 @@ const LISTING_PATHS = ["/kesfet", "/barinma", "/is-ilanlari", "/rehber", "/ilan"
 
 const menuItem =
   "flex min-h-10 items-center rounded px-2.5 text-sm text-ink hover:bg-paper-3";
+const mobileItem = "flex min-h-12 items-center text-[15px] text-ink hover:text-ink-2";
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -43,6 +44,7 @@ export function Navbar() {
   const [fullName, setFullName] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [logoutError, setLogoutError] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const barRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -117,8 +119,11 @@ export function Navbar() {
   }, []);
 
   const handleLogout = async () => {
+    if (loggingOut) return;
     setLogoutError(false);
+    setLoggingOut(true);
     const { error } = await createClient().auth.signOut();
+    setLoggingOut(false);
     if (error) {
       setLogoutError(true);
       return;
@@ -136,6 +141,7 @@ export function Navbar() {
 
   const canPublish = userRole ? hasMinimumRole(userRole, "publisher") : false;
   const canAccessAdmin = userRole ? hasMinimumRole(userRole, "moderator") : false;
+  const logoutLabel = loggingOut ? "Çıkış yapılıyor…" : "Çıkış yap";
   const publishHref = canPublish ? "/ilan-ekle" : "/ev-sahipleri#basvuru";
   const initial = (fullName || username || "Ü").charAt(0).toLocaleUpperCase("tr-TR");
   const listingsActive = LISTING_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -153,15 +159,16 @@ export function Navbar() {
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) setOpen(null);
       }}
-      className="sticky top-0 z-40 border-b border-line bg-paper"
+      className="sticky top-0 z-40 border-b border-line bg-paper pt-[env(safe-area-inset-top,0px)]"
     >
       <div className="shell flex h-16 items-center gap-3">
         <Link
           href="/"
-          className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.04em] text-ink"
+          className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.04em] text-ink hover:text-ink-2 max-lg:min-h-11"
+          translate="no"
           aria-label="ÜniAlo ana sayfa"
         >
-          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-ink text-[13px] font-semibold tracking-normal text-white">
+          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-ink text-[13px] font-semibold tracking-normal text-paper">
             Ü
           </span>
           ÜniAlo
@@ -221,7 +228,7 @@ export function Navbar() {
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-medium text-white"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-medium text-paper"
                 >
                   {initial}
                 </span>
@@ -255,8 +262,8 @@ export function Navbar() {
                     )}
                   </div>
                   <div className="border-t border-line pt-1">
-                    <button type="button" onClick={handleLogout} className={cn(menuItem, "w-full text-left")}>
-                      Çıkış yap
+                    <button type="button" onClick={handleLogout} disabled={loggingOut} className={cn(menuItem, "w-full text-left")}>
+                      {logoutLabel}
                     </button>
                     {logoutError && (
                       <p role="alert" className="px-3 pb-2 text-sm text-danger">
@@ -290,13 +297,17 @@ export function Navbar() {
       </div>
 
       {open === "mobile" && (
-        <nav id="mobil-menu" aria-label="Mobil menü" className="border-t border-line bg-paper lg:hidden">
-          <div className="shell pb-6 pt-2">
+        <nav
+          id="mobil-menu"
+          aria-label="Mobil menü"
+          className="max-h-[calc(100dvh-var(--nav-h))] overflow-y-auto overscroll-contain border-t border-line bg-paper lg:hidden"
+        >
+          <div className="shell pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-2">
             <p className="pt-3 font-mono text-xs text-ink-3">İlanlar</p>
             <ul className="mt-1 border-t border-line">
               {LISTING_LINKS.map((item) => (
                 <li key={item.href} className="border-b border-line">
-                  <Link href={item.href} className="flex min-h-12 items-center text-[15px] text-ink">
+                  <Link href={item.href} className={mobileItem}>
                     {item.label}
                   </Link>
                 </li>
@@ -305,14 +316,14 @@ export function Navbar() {
             <ul className="mt-4 border-t border-line">
               {PRIMARY_LINKS.map((item) => (
                 <li key={item.href} className="border-b border-line">
-                  <Link href={item.href} className="flex min-h-12 items-center text-[15px] text-ink">
+                  <Link href={item.href} className={mobileItem}>
                     {item.label}
                   </Link>
                 </li>
               ))}
               {canAccessAdmin && (
                 <li className="border-b border-line">
-                  <Link href="/admin" className="flex min-h-12 items-center text-[15px] text-ink">
+                  <Link href="/admin" className={mobileItem}>
                     Yönetim paneli
                   </Link>
                 </li>
@@ -325,8 +336,8 @@ export function Navbar() {
                   <Link href="/profil" className={cn(buttonVariants({ variant: "outline" }), "flex-1 truncate")}>
                     @{username}
                   </Link>
-                  <button type="button" onClick={handleLogout} className={buttonVariants({ variant: "ghost" })}>
-                    Çıkış yap
+                  <button type="button" onClick={handleLogout} disabled={loggingOut} className={buttonVariants({ variant: "ghost" })}>
+                    {logoutLabel}
                   </button>
                 </>
               ) : (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { PILOT_CITIES, campusHint } from "@/data/pilotData";
@@ -19,7 +19,7 @@ const CITY_OPTIONS: SelectOption[] = [
 
 // The whole segment is the hit area; the ring is drawn on the segment so it is not clipped.
 const segmentTrigger =
-  "h-7 rounded-none border-0 bg-transparent px-0 text-[15px] font-medium hover:border-0 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent";
+  "h-7 min-h-7 rounded-none border-0 bg-transparent px-0 text-[15px] font-medium hover:border-0 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent";
 
 function Segment({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
@@ -34,6 +34,7 @@ function Segment({ id, label, children }: { id: string; label: string; children:
 
 export function HomeSearch() {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [city, setCity] = useState("all");
   const [university, setUniversity] = useState("all");
   const [type, setType] = useState("daire");
@@ -44,7 +45,7 @@ export function HomeSearch() {
     e.preventDefault();
     const params = new URLSearchParams({ sehir: city, tip: type });
     if (university !== "all") params.set("universite", university);
-    router.push(`/barinma?${params}`);
+    startTransition(() => router.push(`/barinma?${params}`));
   };
 
   return (
@@ -79,8 +80,8 @@ export function HomeSearch() {
           <Select id="ara-tip" value={type} onValueChange={setType} options={TYPES} className={segmentTrigger} />
         </Segment>
         <div className="p-2">
-          <Button type="submit" size="lg" className="w-full md:h-full">
-            İlanları göster
+          <Button type="submit" size="lg" className="w-full md:h-full" disabled={pending}>
+            {pending ? "Açılıyor…" : "İlanları göster"}
           </Button>
         </div>
       </div>

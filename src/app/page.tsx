@@ -34,7 +34,7 @@ const FAQS = [
   },
   {
     q: "Hangi şehirlerdesiniz?",
-    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
+    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari’de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
   },
   {
     q: "Kapora istenirse ne yapmalıyım?",
@@ -116,7 +116,7 @@ export default function HomePage() {
               </h1>
               <p className="mt-6 max-w-[48ch] text-base leading-relaxed text-ink-2 sm:text-lg">
                 İlanları, başvurusu incelenen ev sahipleri ve apartlar verir. İlan sahibini telefonla
-                ya da WhatsApp&apos;tan doğrudan ararsın. Bakmak için üye olman gerekmez.
+                ya da WhatsApp’tan doğrudan ararsın. Bakmak için üye olman gerekmez.
               </p>
             </div>
             <PhotoSlot
@@ -138,7 +138,7 @@ export default function HomePage() {
             <h2 id="son-ilanlar" className="text-2xl text-ink sm:text-[1.75rem]">
               Son eklenen ilanlar
             </h2>
-            <Link href="/kesfet" className="text-sm font-medium text-accent underline hover:text-accent-hover">
+            <Link href="/kesfet" className="inline-flex items-center text-sm font-medium text-accent underline hover:text-accent-hover max-lg:min-h-11">
               Bütün ilanlar
             </Link>
           </div>
@@ -155,7 +155,7 @@ export default function HomePage() {
             <h2 id="kontroller" className="text-2xl text-ink sm:text-[1.75rem]">
               Neyi kontrol ediyoruz?
             </h2>
-            <Link href="/guvenlik" className="text-sm font-medium text-accent underline hover:text-accent-hover">
+            <Link href="/guvenlik" className="inline-flex items-center text-sm font-medium text-accent underline hover:text-accent-hover max-lg:min-h-11">
               Güvenlik sayfası
             </Link>
           </div>
@@ -184,7 +184,7 @@ export default function HomePage() {
             </h2>
             <p className="mt-4 max-w-[52ch] leading-relaxed text-ink-2">
               Başvurunuz onaylanınca ilanlarınızı kendiniz girersiniz. Öğrenciler sizi doğrudan
-              telefonla ya da WhatsApp&apos;tan arar.
+              telefonla ya da WhatsApp’tan arar.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Link href="/ev-sahipleri#basvuru" className={buttonVariants()}>

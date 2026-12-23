@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "Ev sahipleri ve apartlar",
   description:
-    "ÜniAlo'da ilan vermek için başvuru, ücretler ve yayın kuralları. Başvurusu onaylanan ev sahipleri ve apartlar ilan verir.",
+    "ÜniAlo’da ilan vermek için başvuru, ücretler ve yayın kuralları. Başvurusu onaylanan ev sahipleri ve apartlar ilan verir.",
 };
 
 const FEES = [

@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
 /*
- * Neutral system: white and #fafafa surfaces, near-black ink, #eaeaea hairlines.
+ * Neutral system: flat surfaces, high-contrast ink, hairlines; dark follows the system setting.
+ * Anything on bg-ink or bg-accent uses text-paper, which flips with the theme.
  * Cobalt only for links and focus, green only for verified/status, red only for errors.
- * Control outlines use --line-strong (3:1 on white) so inputs stay identifiable (WCAG 1.4.11).
+ * Control outlines use --line-strong (3:1 on every surface) so inputs stay identifiable (WCAG 1.4.11).
  */
 :root {
+  color-scheme: light dark;
+  --nav-h: calc(4rem + env(safe-area-inset-top, 0px));
   --paper: #ffffff;
   --paper-2: #fafafa;
   --paper-3: #f2f2f2;
@@ -22,6 +25,27 @@
   --ok-soft: #effaf3;
   --danger: #b42318;
   --danger-soft: #fdf3f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0a0a0a;
+    --paper-2: #111111;
+    --paper-3: #1f1f1f;
+    --surface: #111111;
+    --line: #262626;
+    --line-2: #383838;
+    --line-strong: #707070;
+    --ink: #ededed;
+    --ink-2: #a1a1a1;
+    --ink-3: #919191;
+    --accent: #9aa9ff;
+    --accent-hover: #bbc5ff;
+    --ok: #4cc38a;
+    --ok-soft: #0c2117;
+    --danger: #ff7b72;
+    --danger-soft: #2a1211;
+  }
 }
 
 @theme inline {
@@ -51,12 +75,15 @@
   margin-inline: auto;
   width: 100%;
   max-width: 72rem;
-  padding-inline: 1rem;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
   @media (width >= 40rem) {
-    padding-inline: 1.5rem;
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
   }
   @media (width >= 64rem) {
-    padding-inline: 2rem;
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
     border-inline: 1px solid var(--line);
   }
 }
@@ -71,6 +98,24 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     scrollbar-color: var(--line-2) transparent;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  /* In-page anchors land below the sticky header. */
+  [id] {
+    scroll-margin-top: calc(var(--nav-h) + 1rem);
+  }
+
+  /* 44px touch targets on small screens; min-h-* utilities still override. */
+  @media (width < 64rem) {
+    :where(button, summary, select, input:not([type="radio"], [type="checkbox"]), a.rounded-md) {
+      min-height: 2.75rem;
+    }
   }
 
   body {
@@ -105,7 +150,7 @@
 
   ::selection {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--paper);
   }
 
   :focus-visible {
@@ -123,6 +168,13 @@
     opacity: 1;
   }
 
+  /* Explicit colours so the native option list follows the theme on Windows. */
+  select,
+  option {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+
   /* Styled native select used by the account, publish and admin forms. */
   select.select-chevron {
     appearance: none;
@@ -130,6 +182,13 @@
     background-repeat: no-repeat;
     background-position: right 0.625rem center;
     background-size: 1rem;
+  }
+
+  /* A data URI cannot read CSS variables: same chevron with the dark ink-2. */
+  @media (prefers-color-scheme: dark) {
+    select.select-chevron {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1a1a1' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    }
   }
 }
 
