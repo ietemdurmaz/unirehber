@@ -35,6 +35,7 @@ export default function KayitPage() {
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const visit = useRef(0);
+  const attempt = useRef(0);
 
   // Navigation only hides this page and keeps its state, so the next visitor would find the password
   // and the "check your inbox" screen; an unfinished form keeps its other fields.
@@ -72,6 +73,8 @@ export default function KayitPage() {
     if (!name.ok || !handle.ok || Object.values(invalid).some(Boolean)) return focusFirstInvalid(form);
 
     const submittedVisit = visit.current;
+    // Leaving re-enables the form, so an older attempt can still answer after a newer one is sent.
+    const thisAttempt = (attempt.current += 1);
     setLoading(true);
     try {
       const { data, error: signUpError } = await createClient().auth.signUp({
@@ -79,6 +82,7 @@ export default function KayitPage() {
         password,
         options: { data: { full_name: name.value, username: handle.value, city_slug: citySlug } },
       });
+      if (attempt.current !== thisAttempt) return;
 
       if (signUpError) {
         const msg = signUpError.message.toLowerCase();
@@ -109,6 +113,7 @@ export default function KayitPage() {
       setConfirmEmail(visit.current === submittedVisit ? mail : "");
       setLoading(false);
     } catch {
+      if (attempt.current !== thisAttempt) return;
       setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
       setLoading(false);
     }
