@@ -38,7 +38,7 @@ export default function KatkiPage() {
         <div className="shell py-10 lg:py-14">
           <div className="max-w-[65ch] space-y-4 text-base leading-relaxed text-ink-2">
             <p>
-              ÜniAlo&apos;yu, öğrencilerin kampüse yakın ev bulmasını daha güvenli hale getirmek için
+              ÜniAlo’yu, öğrencilerin kampüse yakın ev bulmasını daha güvenli hale getirmek için
               deniyoruz. Bazı özellikler yapım aşamasında; hangilerinin henüz çalışmadığını ilgili
               sayfada yazıyoruz.
             </p>
@@ -61,7 +61,7 @@ export default function KatkiPage() {
               <li key={way.title} className="flex flex-col p-5 lg:p-6">
                 <h3 className="text-base font-medium tracking-[-0.01em] text-ink">{way.title}</h3>
                 <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-2">{way.body}</p>
-                <Link href={way.href} className="mt-4 text-sm font-medium text-accent underline hover:text-accent-hover">
+                <Link href={way.href} className="mt-4 inline-flex items-center self-start text-sm font-medium text-accent underline hover:text-accent-hover max-lg:min-h-11">
                   {way.cta}
                 </Link>
               </li>

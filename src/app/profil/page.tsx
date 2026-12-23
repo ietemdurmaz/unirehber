@@ -4,8 +4,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
-import { PILOT_CITIES, WRITABLE_CITIES, formatPrice } from "@/data/pilotData";
+import {
+  FieldError,
+  FieldErrors,
+  FieldHint,
+  Input,
+  Label,
+  NativeSelect,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
+import { PILOT_CITIES, formatPrice } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
@@ -43,10 +52,12 @@ export default function ProfilPage() {
   const [citySlug, setCitySlug] = useState("");
   const [savedCity, setSavedCity] = useState("");
   const [role, setRole] = useState<UserRole>("student");
+  const [eduVerified, setEduVerified] = useState(false);
   const [favorites, setFavorites] = useState<MiniListing[]>([]);
   const [ownListings, setOwnListings] = useState<MiniListing[]>([]);
   const [listsError, setListsError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
 
@@ -61,7 +72,7 @@ export default function ProfilPage() {
       if (!user) return setState("guest");
 
       const [profileRes, favRes, ownRes] = await Promise.all([
-        supabase.from("profiles").select("full_name, username, city_slug, role").eq("id", user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name, username, city_slug, role, edu_verified").eq("id", user.id).maybeSingle(),
         supabase
           .from("favorites")
           .select("listings(id, title, price, price_unit, city_slug, status)")
@@ -87,6 +98,7 @@ export default function ProfilPage() {
       setSavedCity(profile?.city_slug || "");
       const r = profile?.role;
       setRole(typeof r === "string" && r in ROLE_HIERARCHY ? (r as UserRole) : "student");
+      setEduVerified(profile?.edu_verified === true);
 
       if (favRes.error || ownRes.error) setListsError(true);
       // RLS hides favorites whose listing is no longer visible; those come back as null.
@@ -107,17 +119,21 @@ export default function ProfilPage() {
     e.preventDefault();
     if (!userId || saving) return;
     setMessage(null);
+    const form = e.currentTarget as HTMLFormElement;
 
     const name = cleanText(fullName, "Ad soyad", LIMITS.name, { required: false });
-    if (!name.ok) return setMessage({ tone: "error", text: name.error });
     // Legacy stored usernames may not fit the new rule; only validate when it changes.
     const usernameChanged = username.trim() !== savedUsername;
     const handle = usernameChanged ? normalizeUsername(username) : { ok: true as const, value: savedUsername };
-    if (!handle.ok) return setMessage({ tone: "error", text: handle.error });
     const cityChanged = citySlug !== savedCity;
-    if (cityChanged && !WRITABLE_CITIES.some((c) => c.slug === citySlug)) {
-      return setMessage({ tone: "error", text: "Listeden bir şehir seç." });
-    }
+    const invalid: FieldErrors = {
+      full_name: name.ok ? undefined : name.error,
+      username: handle.ok ? undefined : handle.error,
+      city_slug:
+        cityChanged && !PILOT_CITIES.some((c) => c.slug === citySlug) ? "Listeden bir şehir seç." : undefined,
+    };
+    setErrors(invalid);
+    if (!name.ok || !handle.ok || invalid.city_slug) return focusFirstInvalid(form);
 
     setSaving(true);
     try {
@@ -132,14 +148,11 @@ export default function ProfilPage() {
         .select("id")
         .maybeSingle();
 
-      if (error || !data) {
-        setMessage({
-          tone: "error",
-          text:
-            error?.code === "23505"
-              ? "Bu kullanıcı adı başka bir üyede. Başka bir ad dene."
-              : "Profil kaydedilemedi. Tekrar dene.",
-        });
+      if (error?.code === "23505") {
+        setErrors({ username: "Bu kullanıcı adı başka bir üyede. Başka bir ad dene." });
+        focusFirstInvalid(form);
+      } else if (error || !data) {
+        setMessage({ tone: "error", text: "Profil kaydedilemedi. Tekrar dene." });
       } else {
         setFullName(name.value);
         setUsername(handle.value);
@@ -230,18 +243,23 @@ export default function ProfilPage() {
 
   const canPublish = hasMinimumRole(role, "publisher");
   // Keep a legacy/unknown saved city selectable so saving the form does not silently change it.
-  const cityOptions = WRITABLE_CITIES.some((c) => c.slug === savedCity) || !savedCity
-    ? WRITABLE_CITIES
-    : [...WRITABLE_CITIES, { slug: savedCity, name: cityName(savedCity) }];
+  const cityOptions = PILOT_CITIES.some((c) => c.slug === savedCity) || !savedCity
+    ? PILOT_CITIES
+    : [...PILOT_CITIES, { slug: savedCity, name: cityName(savedCity) }];
 
   return (
     <div className="shell pb-16 pt-10 lg:pt-14">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
-        <div>
-          <h1 className="text-[2rem] leading-tight text-ink">{fullName || (username ? `@${username}` : "Profil")}</h1>
+        <div className="min-w-0">
+          <h1 className="text-[2rem] leading-tight text-ink [overflow-wrap:anywhere]">{fullName || (username ? `@${username}` : "Profil")}</h1>
           <p className="mt-1 text-sm text-ink-2">
             {username && `@${username} · `}
             {ROLE_HIERARCHY[role].label}
+            {eduVerified ? (
+              <span className="text-ok"> · .edu.tr doğrulamalı</span>
+            ) : (
+              <span> · .edu.tr doğrulaması yok</span>
+            )}
           </p>
         </div>
         {canPublish ? (
@@ -266,31 +284,51 @@ export default function ProfilPage() {
         </Alert>
       )}
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
         <section aria-labelledby="bilgiler" className="self-start rounded-lg border border-line p-5 sm:p-6">
           <h2 id="bilgiler" className="text-lg text-ink">
             Bilgilerin
           </h2>
-          <form onSubmit={handleSave} noValidate className="mt-4 space-y-5">
+          <form method="post" onSubmit={handleSave} noValidate className="mt-4 space-y-5">
             <div>
               <Label htmlFor="p-ad">Ad soyad</Label>
-              <Input id="p-ad" autoComplete="name" maxLength={LIMITS.name} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+              <Input
+                id="p-ad"
+                name="full_name"
+                autoComplete="name"
+                maxLength={LIMITS.name}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                {...errorProps("p-ad", errors.full_name)}
+              />
+              <FieldError id="p-ad">{errors.full_name}</FieldError>
             </div>
             <div>
               <Label htmlFor="p-kullanici">Kullanıcı adı</Label>
               <Input
                 id="p-kullanici"
+                name="username"
+                autoComplete="username"
+                spellCheck={false}
                 autoCapitalize="none"
                 maxLength={30}
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                aria-describedby="p-kullanici-ipucu"
+                {...errorProps("p-kullanici", errors.username, "p-kullanici-ipucu")}
               />
+              <FieldError id="p-kullanici">{errors.username}</FieldError>
               <FieldHint id="p-kullanici-ipucu">3-30 karakter: küçük harf, rakam, alt çizgi ya da nokta.</FieldHint>
             </div>
             <div>
               <Label htmlFor="p-sehir">Şehir</Label>
-              <NativeSelect id="p-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
+              <NativeSelect
+                id="p-sehir"
+                name="city_slug"
+                autoComplete="off"
+                value={citySlug}
+                onChange={(e) => setCitySlug(e.target.value)}
+                {...errorProps("p-sehir", errors.city_slug)}
+              >
                 {!savedCity && <option value="">Seçilmedi</option>}
                 {cityOptions.map((c) => (
                   <option key={c.slug} value={c.slug}>
@@ -298,9 +336,10 @@ export default function ProfilPage() {
                   </option>
                 ))}
               </NativeSelect>
+              <FieldError id="p-sehir">{errors.city_slug}</FieldError>
             </div>
-            <Button type="submit" variant="ink" disabled={saving}>
-              {saving ? "Kaydediliyor…" : "Kaydet"}
+            <Button type="submit" variant="ink" loading={saving}>
+              Kaydet
             </Button>
           </form>
         </section>
@@ -313,7 +352,7 @@ export default function ProfilPage() {
             {favorites.length === 0 ? (
               <p className="mt-3 text-ink-2">
                 Henüz favorin yok.{" "}
-                <Link href="/kesfet" className="text-accent underline">
+                <Link href="/kesfet" className="text-accent underline hover:text-accent-hover max-sm:inline-block max-sm:py-3">
                   İlanlara göz at
                 </Link>
               </p>
@@ -322,14 +361,14 @@ export default function ProfilPage() {
                 {favorites.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-4 border-b border-line py-3">
                     <div className="min-w-0">
-                      <Link href={`/ilan/${f.id}`} className="block truncate font-medium text-ink hover:underline">
+                      <Link href={`/ilan/${f.id}`} className="block truncate font-medium text-ink hover:underline max-sm:leading-11">
                         {f.title}
                       </Link>
                       <p className="text-sm text-ink-2">
                         {cityName(f.city_slug)} · <span className="tabular-nums">{formatPrice(f.price, f.price_unit)}</span>
                       </p>
                     </div>
-                    <Button variant="ghost" size="sm" disabled={busyId === f.id} onClick={() => removeFavorite(f.id)}>
+                    <Button variant="ghost" size="sm" loading={busyId === f.id} onClick={() => removeFavorite(f.id)}>
                       Kaldır
                     </Button>
                   </li>
@@ -350,7 +389,7 @@ export default function ProfilPage() {
                   {ownListings.map((l) => (
                     <li key={l.id} className="flex items-center justify-between gap-4 border-b border-line py-3">
                       <div className="min-w-0">
-                        <Link href={`/ilan/${l.id}`} className="block truncate font-medium text-ink hover:underline">
+                        <Link href={`/ilan/${l.id}`} className="block truncate font-medium text-ink hover:underline max-sm:leading-11">
                           {l.title}
                         </Link>
                         <p className="text-sm text-ink-2">
@@ -361,7 +400,7 @@ export default function ProfilPage() {
                         </p>
                       </div>
                       {(l.status === "approved" || l.status === "pending") && (
-                        <Button variant="ghost" size="sm" disabled={busyId === l.id} onClick={() => archiveListing(l.id)}>
+                        <Button variant="ghost" size="sm" loading={busyId === l.id} onClick={() => archiveListing(l.id)}>
                           Yayından kaldır
                         </Button>
                       )}

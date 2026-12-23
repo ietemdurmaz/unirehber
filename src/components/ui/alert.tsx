@@ -15,7 +15,7 @@ export function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={cn("rounded-md border px-3.5 py-3 text-sm leading-relaxed", TONES[tone], className)}
+      className={cn("min-w-0 rounded-md border px-3.5 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]", TONES[tone], className)}
       {...props}
     />
   );

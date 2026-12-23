@@ -13,6 +13,7 @@ export const LIMITS = {
   shortText: 100,
   note: 1000,
   priceMax: 1_000_000,
+  contactMessage: 2000,
 } as const;
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -131,7 +132,7 @@ export function validateListingForm(input: ListingFormInput): Result<ListingForm
   if (!title.ok) return title;
   const subCategory = cleanText(input.subCategory, "Alt tür", LIMITS.shortText);
   if (!subCategory.ok) return subCategory;
-  const district = cleanText(input.district, "İlçe / mahalle", LIMITS.shortText);
+  const district = cleanText(input.district, "Mahalle", LIMITS.shortText);
   if (!district.ok) return district;
   const distance = cleanText(input.distanceToCampus, "Kampüse ulaşım", LIMITS.shortText, {
     required: false,
@@ -166,6 +167,105 @@ export function validateListingForm(input: ListingFormInput): Result<ListingForm
       features: [...new Set(features)],
     },
   };
+}
+
+/** "evet" / "hayir" from a select; anything else (including "") means "not stated". */
+export function parseYesNo(raw: string): boolean | null {
+  return raw === "evet" ? true : raw === "hayir" ? false : null;
+}
+
+export interface ListingDetailsInput {
+  billsIncluded: string;
+  furnished: string;
+  travelMinutes: string;
+  travelMode: string;
+  roommatePreference: string;
+}
+
+export interface ListingDetailsValue {
+  billsIncluded: boolean | null;
+  furnished: boolean | null;
+  travelMinutes: number | null;
+  travelMode: "yurume" | "otobus" | null;
+  roommatePreference: "kadin" | "erkek" | "farketmez" | null;
+}
+
+/** Mirrors the listings CHECK constraints in migration v6: travel minutes and mode go together. */
+export function validateListingDetails(input: ListingDetailsInput): Result<ListingDetailsValue> {
+  const minutesRaw = input.travelMinutes.trim();
+  const mode = input.travelMode;
+  let travelMinutes: number | null = null;
+  let travelMode: ListingDetailsValue["travelMode"] = null;
+  if (minutesRaw || mode) {
+    const minutes = Number(minutesRaw);
+    if (!minutesRaw || !Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
+      return { ok: false, error: "Kampüse ulaşım süresi 1 ile 180 dakika arasında tam sayı olmalıdır." };
+    }
+    if (mode !== "yurume" && mode !== "otobus") {
+      return { ok: false, error: "Kampüse yürüyerek mi otobüsle mi gidildiğini seç." };
+    }
+    travelMinutes = minutes;
+    travelMode = mode;
+  }
+  const pref = input.roommatePreference;
+  if (pref && pref !== "kadin" && pref !== "erkek" && pref !== "farketmez") {
+    return { ok: false, error: "Geçerli bir ev arkadaşı tercihi seç." };
+  }
+  return {
+    ok: true,
+    value: {
+      billsIncluded: parseYesNo(input.billsIncluded),
+      furnished: parseYesNo(input.furnished),
+      travelMinutes,
+      travelMode,
+      roommatePreference: (pref || null) as ListingDetailsValue["roommatePreference"],
+    },
+  };
+}
+
+/** "12 dk yürüme" for display and for the legacy distance_to_campus text column. */
+export function formatTravel(minutes: number, mode: "yurume" | "otobus"): string {
+  return `${minutes} dk ${mode === "yurume" ? "yürüme" : "otobüs"}`;
+}
+
+export const CONTACT_TOPICS = ["soru", "ev-sahibi", "kvkk", "hata"] as const;
+export type ContactTopic = (typeof CONTACT_TOPICS)[number];
+
+export interface ContactFormValue {
+  name: string;
+  email: string;
+  topic: ContactTopic;
+  message: string;
+}
+
+/** Code points, like Postgres char_length (an emoji is 1, not 2 UTF-16 units). */
+export function charLength(value: string): number {
+  return [...value].length;
+}
+
+/** Same limits as the contact_messages table and submit_contact_message RPC (migration v6). */
+export function validateContactForm(input: {
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+}): Result<ContactFormValue> & { field?: "name" | "email" | "topic" | "message" } {
+  const name = input.name.trim();
+  if (charLength(name) < 2 || charLength(name) > LIMITS.name) {
+    return { ok: false, field: "name", error: `Adın 2 ile ${LIMITS.name} karakter arasında olmalı.` };
+  }
+  const email = input.email.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, field: "email", error: "Geçerli bir e-posta adresi yaz." };
+  }
+  if (!(CONTACT_TOPICS as readonly string[]).includes(input.topic)) {
+    return { ok: false, field: "topic", error: "Bir konu seç." };
+  }
+  const message = input.message.trim();
+  if (charLength(message) < 10 || charLength(message) > LIMITS.contactMessage) {
+    return { ok: false, field: "message", error: `Mesajın 10 ile ${LIMITS.contactMessage} karakter arasında olmalı.` };
+  }
+  return { ok: true, value: { name, email, topic: input.topic as ContactTopic, message } };
 }
 
 /** Only same-origin relative paths; blocks "//evil.com", "/\\evil.com" and absolute URLs. */

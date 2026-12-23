@@ -31,8 +31,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  colorScheme: "light",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+  colorScheme: "light dark",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -45,11 +49,11 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <a
           href="#icerik"
-          className="sr-only rounded-md bg-accent px-4 py-3 font-medium text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+          className="sr-only rounded-md bg-accent px-4 py-3 font-medium text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-[calc(0.75rem+env(safe-area-inset-top,0px))] focus:z-50"
         >
           İçeriğe geç
         </a>
-        <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
+        <Suspense fallback={<div className="h-[calc(var(--nav-h)+1px)] border-b border-line bg-paper" />}>
           <Navbar />
         </Suspense>
         <main id="icerik" tabIndex={-1} className="relative flex-1 focus:outline-none">

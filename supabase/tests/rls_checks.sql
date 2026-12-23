@@ -1,4 +1,4 @@
--- UniRehber RLS / güvenlik kontrolleri (pgTAP gerekmez).
+-- ÜniAlo RLS / güvenlik kontrolleri (pgTAP gerekmez).
 -- Supabase SQL Editor'de veya psql ile (postgres / süper kullanıcı olarak) çalıştırın.
 -- Her şey tek transaction içinde ve sonda ROLLBACK edilir: veritabanında iz bırakmaz.
 -- Başarılı kontroller NOTICE "OK ..." basar; ilk başarısız kontrol "FAIL ..." hatasıyla durur.
@@ -276,7 +276,7 @@ set local role anon;
 select pg_temp.expect_true(
   (select count(*) = 1 from public.listings where id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000d')),
   'anon sadece onaylı ilanları görür');
-select pg_temp.expect_true((select count(*) = 0 from public.profiles), 'anon profil göremez');
+select pg_temp.expect_fail($q$select count(*) from public.profiles$q$, 'anon profil göremez');
 select pg_temp.expect_fail($q$select public.is_staff('00000000-0000-0000-0000-00000000000f')$q$, 'anon is_staff çağıramaz');
 select pg_temp.expect_fail(
   $q$select public.decide_publisher_application('20000000-0000-0000-0000-000000000001', true)$q$,

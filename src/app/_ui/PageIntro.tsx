@@ -108,7 +108,8 @@ export function PhotoSlot({
             : "rounded border border-line bg-surface px-2 py-1 text-xs"
         )}
       >
-        {label}
+        {/* The full label does not fit a row thumbnail; it stays on aria-label. */}
+        {compact ? "[YER TUTUCU]" : label}
       </span>
     </div>
   );
@@ -121,14 +122,13 @@ export function ListingsFallback({ label = "İlanlar yükleniyor…", rows = 4 }
       <span className="sr-only">{label}</span>
       <ul aria-hidden="true" className="border-t border-line">
         {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 border-b border-line py-4 sm:grid-cols-[7.5rem_minmax(0,1fr)_7rem]">
+          <li key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 border-b border-line py-4 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
             <div className="aspect-[4/3] animate-pulse rounded-md bg-paper-3" />
             <div className="space-y-2 py-1">
               <div className="h-3 w-28 animate-pulse rounded bg-paper-3" />
               <div className="h-4 w-3/4 animate-pulse rounded bg-paper-3" />
               <div className="h-3 w-1/2 animate-pulse rounded bg-paper-3" />
             </div>
-            <div className="hidden h-4 w-20 animate-pulse justify-self-end rounded bg-paper-3 sm:block" />
           </li>
         ))}
       </ul>

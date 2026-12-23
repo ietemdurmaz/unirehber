@@ -1,7 +1,14 @@
--- 6 Pilot Şehir Seed Verisi (Erzincan, İstanbul, Ankara, Manisa, Kocaeli, Hakkari)
+-- 7 Pilot Şehir Seed Verisi (Kırşehir, Erzincan, İstanbul, Ankara, Manisa, Kocaeli, Hakkari)
 
 insert into public.cities (slug, name, plate_code, tagline, universities)
 values
+  (
+    'kirsehir',
+    'Kırşehir',
+    '40',
+    'Merkez ve Bağbaşı çevresinde öğrenci evi ve oda',
+    array['Kırşehir Ahi Evran Üniversitesi']
+  ),
   (
     'erzincan',
     'Erzincan',

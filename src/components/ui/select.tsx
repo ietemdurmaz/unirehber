@@ -40,7 +40,7 @@ function Item({ option }: { option: SelectOption }) {
   return (
     <RadixSelect.Item
       value={option.value}
-      className="relative flex min-h-9 cursor-pointer select-none items-center rounded py-1.5 pl-2.5 pr-8 text-sm text-ink outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-paper-3 data-[state=checked]:font-medium data-[disabled]:text-ink-3"
+      className="relative flex min-h-9 max-lg:min-h-11 cursor-pointer select-none items-center rounded py-1.5 pl-2.5 pr-8 text-sm text-ink outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-paper-3 data-[state=checked]:font-medium data-[disabled]:text-ink-3"
     >
       <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
       <RadixSelect.ItemIndicator className="absolute right-2 inline-flex">
@@ -99,10 +99,10 @@ export function Select({
           position="popper"
           sideOffset={6}
           className={cn(
-            "z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-line-2 bg-surface shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
+            "z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)] overflow-hidden overscroll-contain rounded-md border border-line-2 bg-surface shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
           )}
         >
-          <RadixSelect.Viewport className="p-1">
+          <RadixSelect.Viewport className="overscroll-contain p-1">
             {options.map((o) => (
               <Item key={o.value} option={o} />
             ))}

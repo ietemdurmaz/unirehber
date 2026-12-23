@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import {
+  FieldError,
+  FieldErrors,
+  Input,
+  Label,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { safeRedirectPath } from "@/lib/validation";
 
@@ -16,15 +23,32 @@ export default function GirisPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  // Navigation only hides this page and keeps its state, so the next visitor would find the password.
+  useLayoutEffect(
+    () => () => {
+      setPassword("");
+      setShowPassword(false);
+      setLoading(false);
+    },
+    []
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
     setError(null);
-    if (!email.trim() || !password) {
-      setError("E-posta ve şifreni yaz.");
-      return;
-    }
+    const invalid: FieldErrors = {
+      email: !email.trim()
+        ? "E-posta adresini yaz."
+        : !email.includes("@")
+          ? "Geçerli bir e-posta adresi yaz."
+          : undefined,
+      password: password ? undefined : "Şifreni yaz.",
+    };
+    setErrors(invalid);
+    if (invalid.email || invalid.password) return focusFirstInvalid(e.currentTarget as HTMLFormElement);
     setLoading(true);
 
     try {
@@ -37,12 +61,17 @@ export default function GirisPage() {
         setError(
           signInError.code === "email_not_confirmed"
             ? "E-posta adresini henüz onaylamadın. Gelen kutundaki onay bağlantısına tıkla."
-            : "E-posta ya da şifre yanlış. Tekrar dene."
+            : signInError.status === 0
+              ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene."
+              : signInError.status === 400
+                ? "E-posta ya da şifre yanlış. Tekrar dene."
+                : "Şu anda giriş yapılamıyor. Biraz sonra tekrar dene."
         );
         setLoading(false);
         return;
       }
 
+      setEmail("");
       // Read at submit time: avoids useSearchParams, which would need a Suspense boundary here.
       const next = new URLSearchParams(window.location.search).get("next");
       router.push(safeRedirectPath(next));
@@ -60,9 +89,9 @@ export default function GirisPage() {
         <h1 className="text-2xl text-ink">Giriş yap</h1>
         <p className="mt-2 text-ink-2">ÜniAlo hesabınla devam et.</p>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+        <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
           {error && (
-            <Alert tone="error" id="giris-hata">
+            <Alert tone="error">
               {error}
             </Alert>
           )}
@@ -70,46 +99,52 @@ export default function GirisPage() {
             <Label htmlFor="g-eposta">E-posta</Label>
             <Input
               id="g-eposta"
+              name="email"
               type="email"
+              spellCheck={false}
+              autoCapitalize="none"
               autoComplete="email"
               inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "giris-hata" : undefined}
+              {...errorProps("g-eposta", errors.email)}
             />
+            <FieldError id="g-eposta">{errors.email}</FieldError>
           </div>
           <div>
             <Label htmlFor="g-sifre">Şifre</Label>
             <div className="relative">
               <Input
                 id="g-sifre"
+                name="password"
+                spellCheck={false}
+                autoCapitalize="none"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "giris-hata" : undefined}
+                {...errorProps("g-sifre", errors.password)}
                 className="pr-20"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-pressed={showPassword}
-                className="absolute inset-y-1 right-1 rounded px-3 text-sm text-ink-2 hover:text-ink"
+                className="absolute inset-y-0 right-0 min-w-11 rounded-md px-3 text-sm text-ink-2 hover:bg-paper-3 hover:text-ink"
               >
                 {showPassword ? "Gizle" : "Göster"}
+                <span className="sr-only"> şifreyi</span>
               </button>
             </div>
+            <FieldError id="g-sifre">{errors.password}</FieldError>
           </div>
-          <Button type="submit" disabled={loading} className="w-full">
-            {loading ? "Giriş yapılıyor…" : "Giriş yap"}
+          <Button type="submit" loading={loading} className="w-full">
+            Giriş yap
           </Button>
         </form>
 
         <p className="mt-8 border-t border-line pt-5 text-sm text-ink-2">
           Hesabın yok mu?{" "}
-          <Link href="/kayit" className="text-accent underline">
+          <Link href="/kayit" className="text-accent underline hover:text-accent-hover max-sm:inline-block max-sm:py-3">
             Hesap aç
           </Link>
         </p>

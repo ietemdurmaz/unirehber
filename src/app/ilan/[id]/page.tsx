@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PhotoSlot, RailMarks } from "@/app/_ui/PageIntro";
-import { ListingPrice } from "@/components/ListingCard";
+import { ListingPrice, travelText, yesNo } from "@/components/ListingCard";
 import { ListingInteractions } from "@/components/ListingInteractions";
 import { buttonVariants } from "@/components/ui/button";
 import { SITE_NAME } from "@/data/site";
@@ -13,7 +13,13 @@ import { TYPE_LABELS, listingType } from "@/lib/listingFilters";
 import { truncateDescription } from "@/lib/seo";
 import { isUuid } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
-import { Listing } from "@/types/listing";
+import { Listing, RoommatePreference } from "@/types/listing";
+
+const ROOMMATE_LABEL: Record<RoommatePreference, string> = {
+  kadin: "Kadın",
+  erkek: "Erkek",
+  farketmez: "Fark etmez",
+};
 
 interface IlanDetayPageProps {
   params: Promise<{ id: string }>;
@@ -88,16 +94,28 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
   const backHref = listing.category === "part-time" ? "/is-ilanlari" : "/barinma";
   const isHousing = listing.category !== "part-time";
   const place = [listing.district, listing.cityName].filter(Boolean).join(", ");
-  const kind = [TYPE_LABELS[listingType(listing)], listing.subCategory].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+  const typeLabel = TYPE_LABELS[listingType(listing)];
+  const lower = (v: string) => v.trim().toLocaleLowerCase("tr-TR");
+  const kind =
+    lower(listing.subCategory) && lower(listing.subCategory) !== lower(typeLabel)
+      ? `${typeLabel}, ${listing.subCategory}`
+      : typeLabel;
   // Unknown facts are left out instead of printing "not specified" rows.
   const facts = (
     [
       ["Tür", kind],
       ["Yer", place],
       ["Kampüs", listing.university],
-      ["Kampüse ulaşım", listing.distanceToCampus],
+      ["Kampüse ulaşım", travelText(listing)],
+      ["Faturalar", isHousing ? yesNo(listing.billsIncluded, "Kiraya dahil", "Kiraya dahil değil") : null],
+      ["Eşya", isHousing ? yesNo(listing.furnished, "Eşyalı", "Eşyasız") : null],
+      ["Ev arkadaşı", isHousing && listing.roommatePreference ? ROOMMATE_LABEL[listing.roommatePreference] : null],
+      [
+        "İlan sahibi",
+        listing.ownerEduVerified ? <span className="text-ok">.edu.tr doğrulamalı</span> : ".edu.tr doğrulaması yok",
+      ],
       ["Yayın tarihi", listing.postedAt],
-    ] as const
+    ] as [string, React.ReactNode][]
   ).filter(([, v]) => v);
 
   return (
@@ -106,7 +124,7 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
         <div className="shell relative pb-8 pt-6 lg:pb-10">
           <Link
             href={backHref}
-            className="inline-flex min-h-8 items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm text-ink-2 hover:text-ink max-lg:min-h-11"
           >
             <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M10 3.5 5.5 8l4.5 4.5" />
@@ -127,21 +145,24 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
         </div>
       </div>
 
-      <div className="shell grid lg:grid-cols-12">
-        <div className="min-w-0 py-8 lg:col-span-8 lg:border-r lg:border-line lg:py-10 lg:pr-8">
-          <PhotoSlot label="[YER TUTUCU: ilan fotoğrafları]" className="aspect-[16/10] w-full" />
-          <section aria-labelledby="aciklama" className="mt-10">
-            <h2 id="aciklama" className="text-lg text-ink">
-              Açıklama
-            </h2>
-            <p className="mt-3 max-w-[65ch] whitespace-pre-line text-base leading-relaxed text-ink-2">
-              {listing.description}
-            </p>
-          </section>
-        </div>
-
-        <aside aria-label="İlan bilgileri ve iletişim" className="min-w-0 border-t border-line py-8 lg:col-span-4 lg:border-t-0 lg:py-10 lg:pl-8">
-          <div className="space-y-6 lg:sticky lg:top-24">
+      <ListingInteractions
+        listingId={listing.id}
+        contactPhone={listing.contactPhone}
+        main={
+          <>
+            <PhotoSlot label="[YER TUTUCU: ilan fotoğrafları]" className="aspect-[16/10] w-full" />
+            <section aria-labelledby="aciklama" className="mt-10">
+              <h2 id="aciklama" className="text-lg text-ink">
+                Açıklama
+              </h2>
+              <p className="mt-3 max-w-[65ch] whitespace-pre-line text-base leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                {listing.description}
+              </p>
+            </section>
+          </>
+        }
+        info={
+          <>
             <div>
               <p className="text-[13px] text-ink-2">{isHousing ? "Aylık kira" : "Ücret"}</p>
               <ListingPrice listing={listing} className="mt-1 text-2xl tracking-[-0.02em]" />
@@ -149,9 +170,11 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
 
             <dl className="divide-y divide-line border-y border-line text-sm">
               {facts.map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2.5">
+                <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2">
                   <dt className="text-ink-2">{k}</dt>
-                  <dd className={k === "Yayın tarihi" ? "font-mono text-[13px] text-ink" : "text-ink"}>
+                  <dd
+                    className={`[overflow-wrap:anywhere] ${k === "Yayın tarihi" ? "font-mono text-[13px] text-ink" : "text-ink"}`}
+                  >
                     {v}
                   </dd>
                 </div>
@@ -167,14 +190,12 @@ async function IlanDetayContent({ params }: IlanDetayPageProps) {
               <h2 id="iletisim" className="text-[13px] font-normal tracking-normal text-ink-2">
                 İlan sahibi
               </h2>
-              <p className="mt-1 text-base font-medium text-ink">{listing.contactName}</p>
+              <p className="mt-1 text-base font-medium text-ink [overflow-wrap:anywhere]">{listing.contactName}</p>
               <p className="font-mono text-sm tabular-nums text-ink-2">{listing.contactPhone}</p>
             </section>
-
-            <ListingInteractions listingId={listing.id} contactPhone={listing.contactPhone} />
-          </div>
-        </aside>
-      </div>
+          </>
+        }
+      />
     </>
   );
 }

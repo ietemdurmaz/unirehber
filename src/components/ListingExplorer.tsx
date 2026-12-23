@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ListingsFallback, PhotoSlot } from "@/app/_ui/PageIntro";
 import { ListingRow, ListingRowHeader } from "@/components/ListingCard";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,13 +12,19 @@ import { Alert } from "@/components/ui/alert";
 import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 import { fetchApprovedListings } from "@/lib/listings";
 import {
+  QUERY_MAX,
+  TRAVEL_OPTIONS,
   TYPE_LABELS,
   filterListings,
   parseBudget,
+  parseExplorerState,
+  parseMaxTravel,
   parseTypeFilter,
+  serializeExplorerState,
+  type ExplorerState,
+  type ListingFilters,
   type ListingType,
   type SortOrder,
-  type TypeFilter,
 } from "@/lib/listingFilters";
 import { cn } from "@/lib/utils";
 import { Listing, ListingCategory } from "@/types/listing";
@@ -38,31 +45,27 @@ const TYPES_BY_MODE: Record<ExplorerMode, ListingType[]> = {
   "part-time": [],
 };
 
-export interface ExplorerParams {
-  sehir?: string;
-  universite?: string;
-  tip?: string;
-  butce?: string;
-}
-
-export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: ExplorerParams }) {
+export function ListingExplorer({ mode }: { mode: ExplorerMode }) {
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
-  const initialCity = PILOT_CITIES.some((c) => c.slug === params.sehir) ? params.sehir! : "all";
-  const [city, setCity] = useState(initialCity);
-  const [universitySlug, setUniversitySlug] = useState(typeof params.universite === "string" ? params.universite : "all");
-  const initialType = parseTypeFilter(params.tip);
-  const [type, setType] = useState<TypeFilter>(
-    TYPES_BY_MODE[mode].includes(initialType as ListingType) ? initialType : "all"
-  );
-  const [budget, setBudget] = useState(typeof params.butce === "string" ? params.butce : "");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortOrder>("new");
-  const [view, setView] = useState<"list" | "map">("list");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // The URL holds every filter. A local copy keeps typing synchronous (Next updates
+  // useSearchParams in a transition); it resyncs on back/forward and link navigation.
+  const urlSearch = useSearchParams().toString();
+  const [sync, setSync] = useState({ url: urlSearch, search: urlSearch });
+  if (sync.url !== urlSearch) setSync({ url: urlSearch, search: urlSearch });
+  const state = parseExplorerState(new URLSearchParams(sync.search), PILOT_CITIES, TYPES_BY_MODE[mode]);
+  const { city, type, budget, maxTravel, furnished, roommate, query, sort, view } = state;
+
+  // replaceState: no history entry per keystroke, no server round trip.
+  const update = (patch: Partial<ExplorerState>) => {
+    const search = serializeExplorerState({ ...state, ...patch }, new URLSearchParams(sync.search));
+    setSync((prev) => ({ ...prev, search }));
+    window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
+  };
 
   useEffect(() => {
     let active = true;
@@ -83,42 +86,57 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
     };
   }, [reloadKey]);
 
-  const universities = useMemo(
-    () =>
-      PILOT_CITIES.filter((c) => city === "all" || c.slug === city).flatMap((c) =>
-        c.universities
-      ),
-    [city]
+  const universities = PILOT_CITIES.filter((c) => city === "all" || c.slug === city).flatMap(
+    (c) => c.universities
   );
-  const selectedUniversity = universities.find((u) => u.slug === universitySlug) ?? null;
+  const selectedUniversity = universities.find((u) => u.slug === state.university) ?? null;
   const campusHintText = campusHint(selectedUniversity);
-  const maxPrice = mode === "part-time" ? null : parseBudget(budget);
+  const housing = mode !== "part-time";
+  const maxPrice = parseBudget(budget);
+  const filters: ListingFilters = {
+    city,
+    universityName: selectedUniversity?.name ?? null,
+    type,
+    maxPrice,
+    maxTravel,
+    furnished,
+    roommate,
+    query,
+    sort,
+  };
 
-  const results = useMemo(
-    () =>
-      filterListings(
-        allListings,
-        { city, universityName: selectedUniversity?.name ?? null, type, maxPrice, query, sort },
-        ALLOWED[mode]
-      ),
-    [allListings, city, selectedUniversity, type, maxPrice, query, sort, mode]
-  );
+  const results = filterListings(allListings, filters, ALLOWED[mode]);
 
-  const activeCount = [city !== "all", !!selectedUniversity, type !== "all", maxPrice !== null, query.trim() !== ""].filter(Boolean).length;
+  const activeCount = [
+    city !== "all",
+    selectedUniversity !== null,
+    type !== "all",
+    maxPrice !== null,
+    filters.maxTravel !== null,
+    filters.furnished !== "all",
+    filters.roommate !== "all",
+    query.trim() !== "",
+  ].filter(Boolean).length;
   const filtered = activeCount > 0;
 
-  const reset = () => {
-    setCity("all");
-    setUniversitySlug("all");
-    setType("all");
-    setBudget("");
-    setQuery("");
-    setSort("new");
-  };
+  // Sort and view are not filters; clearing keeps them.
+  const reset = () =>
+    update({
+      city: "all",
+      university: "all",
+      type: "all",
+      budget: "",
+      maxTravel: null,
+      furnished: "all",
+      roommate: "all",
+      query: "",
+    });
 
   return (
     <div className="grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <div className="border-b border-line py-4 lg:border-b-0 lg:border-r lg:py-8 lg:pr-8">
+      <div className="border-b border-line py-4 lg:border-b-0 lg:border-r lg:py-0 lg:pr-7">
+        {/* The inner padding leaves room for focus rings inside the scroll box. */}
+        <div className="lg:sticky lg:top-[var(--nav-h)] lg:max-h-[calc(100dvh-var(--nav-h))] lg:overflow-y-auto lg:overscroll-contain lg:-mx-1 lg:px-1 lg:py-8">
         <button
           type="button"
           onClick={() => setFiltersOpen((v) => !v)}
@@ -145,10 +163,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             <Select
               id="f-sehir"
               value={city}
-              onValueChange={(v) => {
-                setCity(v);
-                setUniversitySlug("all");
-              }}
+              onValueChange={(v) => update({ city: v, university: "all" })}
               options={[
                 { value: "all", label: "Bütün şehirler" },
                 ...PILOT_CITIES.map((c) => ({ value: c.slug, label: c.name })),
@@ -160,8 +175,8 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             <Label htmlFor="f-kampus">Kampüs</Label>
             <Select
               id="f-kampus"
-              value={selectedUniversity ? universitySlug : "all"}
-              onValueChange={setUniversitySlug}
+              value={selectedUniversity ? state.university : "all"}
+              onValueChange={(v) => update({ university: v })}
               aria-describedby={campusHintText ? "f-kampus-ipucu" : undefined}
               options={[
                 { value: "all", label: "Bütün kampüsler" },
@@ -185,7 +200,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
               <Select
                 id="f-tip"
                 value={type}
-                onValueChange={(v) => setType(parseTypeFilter(v))}
+                onValueChange={(v) => update({ type: parseTypeFilter(v) })}
                 options={[
                   { value: "all", label: "Hepsi" },
                   ...TYPES_BY_MODE[mode].map((t) => ({ value: t, label: TYPE_LABELS[t] })),
@@ -199,13 +214,12 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
               <Label htmlFor="f-butce">En fazla aylık kira (₺)</Label>
               <Input
                 id="f-butce"
-                type="number"
+                name="butce"
+                autoComplete="off"
                 inputMode="numeric"
-                min={0}
-                step={500}
                 value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="Örnek: 9000"
+                onChange={(e) => update({ budget: e.target.value.replace(/\D/g, "").slice(0, 7) })}
+                placeholder="Örnek: 9000…"
                 className="tabular-nums"
               />
             </div>
@@ -216,18 +230,62 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             <Input
               id="f-ara"
               type="search"
+              name="q"
+              autoComplete="off"
+              maxLength={QUERY_MAX}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Mahalle, sokak, başlık"
+              onChange={(e) => update({ query: e.target.value })}
+              placeholder="Mahalle, sokak, başlık…"
             />
           </div>
 
-          {mode !== "part-time" && (
-            <FieldHint className="mt-0 border-t border-line pt-4 sm:col-span-2 lg:col-span-1">
-              Ulaşım süresi, eşya ve ev arkadaşı filtreleri, ilanlara bu bilgiler eklenince açılacak.
-            </FieldHint>
+          {housing && (
+            <>
+            <div>
+              <Label htmlFor="f-ulasim">Kampüse en fazla</Label>
+              <Select
+                id="f-ulasim"
+                value={maxTravel === null ? "all" : String(maxTravel)}
+                onValueChange={(v) => update({ maxTravel: parseMaxTravel(v) })}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  ...TRAVEL_OPTIONS.map((m) => ({ value: String(m), label: `${m} dakika` })),
+                ]}
+              />
+            </div>
+            <div>
+              <Label htmlFor="f-esya">Eşya</Label>
+              <Select
+                id="f-esya"
+                value={furnished}
+                onValueChange={(v) => update({ furnished: v as ListingFilters["furnished"] })}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  { value: "evet", label: "Eşyalı" },
+                  { value: "hayir", label: "Eşyasız" },
+                ]}
+              />
+            </div>
+            <div>
+              <Label htmlFor="f-arkadas">Ev arkadaşı tercihi</Label>
+              <Select
+                id="f-arkadas"
+                value={roommate}
+                onValueChange={(v) => update({ roommate: v as ListingFilters["roommate"] })}
+                options={[
+                  { value: "all", label: "Fark etmez" },
+                  { value: "kadin", label: "Kadın" },
+                  { value: "erkek", label: "Erkek" },
+                ]}
+              />
+            </div>
+              <FieldHint className="mt-0 border-t border-line pt-4 sm:col-span-2 lg:col-span-1">
+                Bu üç filtre, bilgiyi yazmayan ilanları göstermez.
+              </FieldHint>
+            </>
           )}
         </form>
+        </div>
       </div>
 
       <section aria-labelledby="sonuc-baslik" className="min-w-0 py-4 lg:py-8 lg:pl-8">
@@ -253,7 +311,7 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
               id="f-sira"
               aria-label="Sıralama"
               value={sort}
-              onValueChange={(v) => setSort(v as SortOrder)}
+              onValueChange={(v) => update({ sort: v as SortOrder })}
               className="h-8 w-auto gap-3 text-[13px]"
               options={[
                 { value: "new", label: "En yeni" },
@@ -261,16 +319,16 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
                 { value: "price-desc", label: "Pahalıdan ucuza" },
               ]}
             />
-            <div role="group" aria-label="Görünüm" className="flex h-8 rounded-md border border-line-strong p-0.5">
+            <div role="group" aria-label="Görünüm" className="flex min-h-8 rounded-md border border-line-strong p-0.5">
               {(["list", "map"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
                   aria-pressed={view === v}
-                  onClick={() => setView(v)}
+                  onClick={() => update({ view: v })}
                   className={cn(
                     "rounded px-2.5 text-[13px] transition-colors",
-                    view === v ? "bg-paper-3 font-medium text-ink" : "text-ink-2 hover:text-ink"
+                    view === v ? "bg-paper-3 font-medium text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink"
                   )}
                 >
                   {v === "list" ? "Liste" : "Harita"}
@@ -309,7 +367,9 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
             <p className="mx-auto mt-2 max-w-prose text-sm text-ink-2">
               {allListings.length === 0
                 ? "Pilot sürümdeyiz ve örnek ilan göstermiyoruz. İlk ilanlar, başvurusu incelenen ev sahiplerinden gelecek."
-                : "Bütçeyi artırmayı ya da başka bir kampüs seçmeyi dene."}
+                : housing
+                  ? "Bütçeyi artırmayı ya da başka bir kampüs seçmeyi dene."
+                  : "Başka bir şehir ya da kampüs seçmeyi dene."}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {filtered ? (

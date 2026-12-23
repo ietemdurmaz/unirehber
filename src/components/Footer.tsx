@@ -29,10 +29,10 @@ const COLUMNS = [
 export function Footer() {
   return (
     <footer className="mt-auto border-t border-line bg-paper-2">
-      <div className="shell pb-8 pt-12">
+      <div className="shell pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-12">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1">
-            <Link href="/" className="text-[17px] font-semibold tracking-[-0.04em] text-ink">
+            <Link href="/" translate="no" className="inline-flex items-center text-[17px] font-semibold tracking-[-0.04em] text-ink hover:text-ink-2 max-lg:min-h-11">
               ÜniAlo
             </Link>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-2">
@@ -44,7 +44,7 @@ export function Footer() {
                 <li key={city.slug}>
                   <Link
                     href={`/kesfet?sehir=${city.slug}`}
-                    className="inline-flex min-h-8 items-center text-ink-2 hover:text-ink"
+                    className="inline-flex min-h-8 items-center text-ink-2 hover:text-ink max-lg:min-h-11 max-lg:min-w-11"
                   >
                     {city.name}
                   </Link>
@@ -61,7 +61,7 @@ export function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-flex min-h-9 items-center text-sm text-ink-2 transition-colors hover:text-ink"
+                      className="inline-flex min-h-9 items-center text-sm text-ink-2 transition-colors hover:text-ink max-lg:min-h-11"
                     >
                       {link.label}
                     </Link>
@@ -73,7 +73,9 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col gap-1 border-t border-line pt-5 text-[13px] text-ink-2 sm:flex-row sm:justify-between">
-          <p>© 2026 ÜniAlo · {COMPANY.legalName}</p>
+          <p>
+            © 2026 <span translate="no">ÜniAlo</span> · {COMPANY.legalName}
+          </p>
           <p className="font-mono text-xs leading-5">{COMPANY.email}</p>
         </div>
       </div>

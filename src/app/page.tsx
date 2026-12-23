@@ -11,7 +11,7 @@ import { Listing } from "@/types/listing";
 const CHECKS = [
   {
     title: "Öğrenci e-postası kontrolü",
-    body: "Öğrencinin .edu.tr adresini doğrulayan kontrolü hazırlıyoruz. Bu kontrol şu an devrede değil; bu yüzden hiçbir ilanda “doğrulandı” yazısı görmezsin.",
+    body: "Hesap sahibi üniversitenin .edu.tr adresini onaylarsa ilanında “.edu.tr doğrulamalı” yazar. İşareti sistem verir; ne sen ne ilan sahibi elle ekleyebilir. İşaret yalnızca e-posta adresini gösterir, kimliği değil.",
   },
   {
     title: "İlan ve adres teyidi",
@@ -34,7 +34,7 @@ const FAQS = [
   },
   {
     q: "Hangi şehirlerdesiniz?",
-    a: "Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari'de ilan kabul ediyoruz. İlk örnek şehrimiz Kırşehir için ilan kabulü yakında açılıyor. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
+    a: "İlk örnek şehrimiz Kırşehir. Erzincan, İstanbul, Ankara, Manisa, Kocaeli ve Hakkari’de de ilan kabul ediyoruz. Yapımız bütün şehir ve kampüslere açılacak şekilde kurulu.",
   },
   {
     q: "Kapora istenirse ne yapmalıyım?",
@@ -91,8 +91,7 @@ async function LatestListings() {
         <p className="col-start-2 font-mono text-sm text-ink sm:col-start-3 sm:text-right">[YER TUTUCU] ₺ / ay</p>
       </div>
       <p className="mt-3 text-[13px] text-ink-2">
-        İlan sahibi .edu.tr adresini doğruladığında satırda “.edu.tr doğrulamalı” yazacak. Bu kontrol
-        henüz devrede değil.
+        İlan sahibi .edu.tr adresini onayladıysa satırda “.edu.tr doğrulamalı” yazar.
       </p>
     </div>
   );
@@ -117,7 +116,7 @@ export default function HomePage() {
               </h1>
               <p className="mt-6 max-w-[48ch] text-base leading-relaxed text-ink-2 sm:text-lg">
                 İlanları, başvurusu incelenen ev sahipleri ve apartlar verir. İlan sahibini telefonla
-                ya da WhatsApp&apos;tan doğrudan ararsın. Bakmak için üye olman gerekmez.
+                ya da WhatsApp’tan doğrudan ararsın. Bakmak için üye olman gerekmez.
               </p>
             </div>
             <PhotoSlot
@@ -139,7 +138,7 @@ export default function HomePage() {
             <h2 id="son-ilanlar" className="text-2xl text-ink sm:text-[1.75rem]">
               Son eklenen ilanlar
             </h2>
-            <Link href="/kesfet" className="text-sm font-medium text-accent underline hover:text-accent-hover">
+            <Link href="/kesfet" className="inline-flex items-center text-sm font-medium text-accent underline hover:text-accent-hover max-lg:min-h-11">
               Bütün ilanlar
             </Link>
           </div>
@@ -156,7 +155,7 @@ export default function HomePage() {
             <h2 id="kontroller" className="text-2xl text-ink sm:text-[1.75rem]">
               Neyi kontrol ediyoruz?
             </h2>
-            <Link href="/guvenlik" className="text-sm font-medium text-accent underline hover:text-accent-hover">
+            <Link href="/guvenlik" className="inline-flex items-center text-sm font-medium text-accent underline hover:text-accent-hover max-lg:min-h-11">
               Güvenlik sayfası
             </Link>
           </div>
@@ -164,15 +163,10 @@ export default function HomePage() {
             Neyin yapıldığını ve neyin henüz yapılmadığını açıkça yazıyoruz.
           </p>
           <ul className="mt-8 grid overflow-hidden rounded-lg border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-line max-md:divide-y max-md:divide-line">
-            {CHECKS.map((c, i) => (
+            {CHECKS.map((c) => (
               <li key={c.title} className="p-5 lg:p-6">
                 <h3 className="flex flex-wrap items-center gap-2 text-base font-medium tracking-[-0.01em] text-ink">
                   {c.title}
-                  {i === 0 && (
-                    <span className="rounded-full border border-line-2 px-2 py-px text-xs font-normal tracking-normal text-ink-2">
-                      Henüz devrede değil
-                    </span>
-                  )}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-2">{c.body}</p>
               </li>
@@ -190,7 +184,7 @@ export default function HomePage() {
             </h2>
             <p className="mt-4 max-w-[52ch] leading-relaxed text-ink-2">
               Başvurunuz onaylanınca ilanlarınızı kendiniz girersiniz. Öğrenciler sizi doğrudan
-              telefonla ya da WhatsApp&apos;tan arar.
+              telefonla ya da WhatsApp’tan arar.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Link href="/ev-sahipleri#basvuru" className={buttonVariants()}>
