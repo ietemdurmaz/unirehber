@@ -56,7 +56,7 @@ export function mapDbRowToListing(row: DbListingRow): Listing {
     features: row.features ?? [],
     contactName: row.contact_name ?? "",
     contactPhone: row.contact_phone ?? "",
-    postedAt: new Date(row.created_at).toLocaleDateString("tr-TR"),
+    postedAt: new Date(row.created_at).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }),
     billsIncluded: row.bills_included ?? null,
     furnished: row.furnished ?? null,
     travelMinutes: row.travel_minutes ?? null,
