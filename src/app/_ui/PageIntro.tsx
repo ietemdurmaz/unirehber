@@ -108,7 +108,8 @@ export function PhotoSlot({
             : "rounded border border-line bg-surface px-2 py-1 text-xs"
         )}
       >
-        {label}
+        {/* The full label does not fit a row thumbnail; it stays on aria-label. */}
+        {compact ? "[YER TUTUCU]" : label}
       </span>
     </div>
   );
