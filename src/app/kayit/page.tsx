@@ -42,6 +42,17 @@ export default function KayitPage() {
     []
   );
 
+  // Same for the "check your inbox" screen; an unfinished form keeps its other fields.
+  useLayoutEffect(() => {
+    if (!needsConfirm) return;
+    return () => {
+      setNeedsConfirm(false);
+      setFullName("");
+      setUsername("");
+      setEmail("");
+    };
+  }, [needsConfirm]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
