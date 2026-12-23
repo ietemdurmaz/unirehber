@@ -317,12 +317,12 @@ function AdminPanel() {
     };
   }, []);
 
-  // Keep the active tab visible in the horizontally scrolling tab row (reload, back/forward).
+  // Keep the active tab visible in the horizontally scrolling tab row (reload, back/forward, badges arriving).
   useEffect(() => {
     navRef.current
       ?.querySelector('[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeTab, authState]);
+  }, [activeTab, authState, loadingData]);
 
   const flash = (text: string, tone: "info" | "error" = "error") => {
     window.clearTimeout(flashTimer.current);
@@ -659,7 +659,7 @@ function AdminPanel() {
         )}
       </div>
 
-      <nav ref={navRef} aria-label="Yönetim bölümleri" className="mt-8 overflow-x-auto border-b border-line">
+      <nav ref={navRef} aria-label="Yönetim bölümleri" className="relative mt-8 overflow-x-auto border-b border-line">
         <ul className="flex min-w-max gap-1">
           {TABS.map(([key, slug, label]) => (
             <li key={key}>
@@ -789,7 +789,7 @@ function AdminPanel() {
                           </span>
                         </p>
                         <h3 className="mt-0.5 text-base font-medium text-ink">
-                          <Link href={`/ilan/${item.id}`} className="hover:underline max-sm:inline-block max-sm:py-2.5">
+                          <Link href={`/ilan/${item.id}`} className="hover:underline max-sm:inline-block max-sm:max-w-full max-sm:py-2.5">
                             {item.title}
                           </Link>
                         </h3>

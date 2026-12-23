@@ -284,7 +284,7 @@ export default function ProfilPage() {
         </Alert>
       )}
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
         <section aria-labelledby="bilgiler" className="self-start rounded-lg border border-line p-5 sm:p-6">
           <h2 id="bilgiler" className="text-lg text-ink">
             Bilgilerin

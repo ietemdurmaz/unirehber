@@ -11,7 +11,7 @@ export const buttonVariants = cva(
         ink: "bg-ink text-paper hover:bg-ink/85",
         outline: "border border-line-strong bg-surface text-ink hover:border-ink-2 hover:bg-paper-2",
         ghost: "text-ink-2 hover:bg-paper-3 hover:text-ink",
-        danger: "border border-danger/40 bg-surface text-danger hover:bg-danger-soft",
+        danger: "border border-danger/70 bg-surface text-danger hover:bg-danger-soft",
         link: "h-auto px-0 text-accent underline hover:text-accent-hover",
       },
       size: {

@@ -136,7 +136,7 @@ export function ListingExplorer({ mode }: { mode: ExplorerMode }) {
     <div className="grid lg:grid-cols-[17rem_minmax(0,1fr)]">
       <div className="border-b border-line py-4 lg:border-b-0 lg:border-r lg:py-0 lg:pr-7">
         {/* The inner padding leaves room for focus rings inside the scroll box. */}
-        <div className="lg:sticky lg:top-[var(--nav-h)] lg:max-h-[calc(100dvh-var(--nav-h))] lg:overflow-y-auto lg:overscroll-contain lg:-ml-1 lg:px-1 lg:py-8">
+        <div className="lg:sticky lg:top-[var(--nav-h)] lg:max-h-[calc(100dvh-var(--nav-h))] lg:overflow-y-auto lg:overscroll-contain lg:-mx-1 lg:px-1 lg:py-8">
         <button
           type="button"
           onClick={() => setFiltersOpen((v) => !v)}
