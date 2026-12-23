@@ -4,10 +4,29 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import {
+  FieldError,
+  FieldErrors,
+  FieldHint,
+  Input,
+  Label,
+  NativeSelect,
+  Textarea,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
 import { PILOT_CITIES, campusHint } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
-import { LIMITS, formatTravel, validateListingDetails, validateListingForm } from "@/lib/validation";
+import {
+  LIMITS,
+  cleanText,
+  formatTravel,
+  validateListingDetails,
+  validateListingForm,
+  validatePhone,
+  validatePrice,
+} from "@/lib/validation";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
 type Category = "ev-oda" | "yurt" | "part-time";
@@ -48,6 +67,9 @@ export default function IlanEklePage() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; status: "approved" | "pending" } | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
 
   useEffect(() => {
     let active = true;
@@ -92,6 +114,7 @@ export default function IlanEklePage() {
     setCategory(val);
     setPriceUnit(val === "part-time" ? "saat" : "ay");
     setSubCategory(val === "ev-oda" ? HOUSING_TYPES[0] : "");
+    setErrors((prev) => ({ ...prev, sub_category: undefined }));
   };
 
   const handleCityChange = (slug: string) => {
@@ -102,6 +125,7 @@ export default function IlanEklePage() {
 
   const resetForm = () => {
     setCreated(null);
+    setErrors({});
     setTitle("");
     setDescription("");
     setPrice("");
@@ -117,6 +141,7 @@ export default function IlanEklePage() {
     e.preventDefault();
     if (!userId || submitting) return;
     setError(null);
+    const formElement = e.currentTarget as HTMLFormElement;
 
     const isHousingNow = category !== "part-time";
     const details = validateListingDetails({
@@ -141,12 +166,31 @@ export default function IlanEklePage() {
       contactPhone,
       description,
     });
-    if (!validated.ok) return setError(validated.error);
-    if (!details.ok) return setError(details.error);
-    const extra = details.value;
-    if (!selectedCity || !selectedCity.universities.some((u) => u.name === university)) {
-      return setError("Seçtiğin şehir için listeden bir kampüs seç.");
+    // Field by field, so every wrong field is marked at once; same labels and limits as validateListingForm.
+    const message = (r: { ok: true } | { ok: false; error: string }) => (r.ok ? undefined : r.error);
+    const minutes = Number(travelMinutes);
+    const travelField =
+      Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? "travel_mode" : "travel_minutes";
+    const invalid: FieldErrors = {
+      sub_category: message(cleanText(subCategory, "Alt tür", LIMITS.shortText)),
+      title: message(cleanText(title, "İlan başlığı", LIMITS.title)),
+      university: selectedCity?.universities.some((u) => u.name === university)
+        ? undefined
+        : "Seçtiğin şehir için listeden bir kampüs seç.",
+      district: message(cleanText(district, "İlçe / mahalle", LIMITS.shortText)),
+      price: message(validatePrice(price)),
+      contact_phone: message(validatePhone(contactPhone)),
+      contact_name: message(cleanText(contactName, "İletişim adı", LIMITS.name)),
+      description: message(cleanText(description, "Açıklama", LIMITS.description)),
+      ...(details.ok ? {} : { [travelField]: details.error }),
+    };
+    setErrors(invalid);
+    // Never fail silently on a rule that has no field above.
+    if (!validated.ok && !Object.values(invalid).some(Boolean)) return setError(validated.error);
+    if (!validated.ok || !details.ok || !selectedCity || Object.values(invalid).some(Boolean)) {
+      return focusFirstInvalid(formElement);
     }
+    const extra = details.value;
     const form = validated.value;
 
     setSubmitting(true);
@@ -185,6 +229,7 @@ export default function IlanEklePage() {
         setError("İlan kaydedilemedi. Bilgileri kontrol edip tekrar dene; sorun sürerse bize yaz.");
         return;
       }
+      setDirty(false);
       setCreated({ id: data.id as string, status: targetStatus });
     } catch {
       setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
@@ -268,7 +313,13 @@ export default function IlanEklePage() {
         <p className="mt-2 text-sm text-ink-2">Hesabın onaylı olduğu için ilanın kaydettiğin anda yayına girer.</p>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-8 max-w-3xl rounded-lg border border-line">
+      <form
+        method="post"
+        onSubmit={handleSubmit}
+        onChange={() => setDirty(true)}
+        noValidate
+        className="mt-8 max-w-3xl rounded-lg border border-line"
+      >
         {error && (
           <Alert tone="error" ref={errorRef} tabIndex={-1} className="m-5 mb-0 sm:m-6 sm:mb-0">
             {error}
@@ -279,7 +330,7 @@ export default function IlanEklePage() {
           <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Ne veriyorsun?</legend>
           <div>
             <Label htmlFor="i-kategori">Kategori</Label>
-            <NativeSelect id="i-kategori" value={category} onChange={(e) => handleCategoryChange(e.target.value as Category)}>
+            <NativeSelect id="i-kategori" name="category" autoComplete="off" value={category} onChange={(e) => handleCategoryChange(e.target.value as Category)}>
               {CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -290,7 +341,7 @@ export default function IlanEklePage() {
           <div>
             <Label htmlFor="i-tur">{category === "part-time" ? "İş türü" : "Tür"}</Label>
             {category === "ev-oda" ? (
-              <NativeSelect id="i-tur" value={subCategory} onChange={(e) => setSubCategory(e.target.value)}>
+              <NativeSelect id="i-tur" name="sub_category" autoComplete="off" value={subCategory} onChange={(e) => setSubCategory(e.target.value)}>
                 {HOUSING_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -300,22 +351,29 @@ export default function IlanEklePage() {
             ) : (
               <Input
                 id="i-tur"
+                name="sub_category"
+                autoComplete="off"
                 maxLength={LIMITS.shortText}
                 value={subCategory}
                 onChange={(e) => setSubCategory(e.target.value)}
-                placeholder={category === "yurt" ? "Örnek: Özel kız yurdu" : "Örnek: Barista"}
+                placeholder={category === "yurt" ? "Örnek: Özel kız yurdu…" : "Örnek: Barista…"}
+                {...errorProps("i-tur", errors.sub_category)}
               />
             )}
+            <FieldError id="i-tur">{errors.sub_category}</FieldError>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="i-baslik">İlan başlığı</Label>
             <Input
               id="i-baslik"
+              name="title" autoComplete="off"
               maxLength={LIMITS.title}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Örnek: Kampüse 10 dakika yürüme, eşyalı 2+1"
+              placeholder="Örnek: Kampüse 10 dakika yürüme, eşyalı 2+1…"
+              {...errorProps("i-baslik", errors.title)}
             />
+            <FieldError id="i-baslik">{errors.title}</FieldError>
           </div>
         </fieldset>
 
@@ -323,7 +381,7 @@ export default function IlanEklePage() {
           <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-2">Nerede?</legend>
           <div>
             <Label htmlFor="i-sehir">Şehir</Label>
-            <NativeSelect id="i-sehir" value={citySlug} onChange={(e) => handleCityChange(e.target.value)}>
+            <NativeSelect id="i-sehir" name="city_slug" autoComplete="off" value={citySlug} onChange={(e) => handleCityChange(e.target.value)}>
               {PILOT_CITIES.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.name}
@@ -335,9 +393,10 @@ export default function IlanEklePage() {
             <Label htmlFor="i-kampus">En yakın kampüs</Label>
             <NativeSelect
               id="i-kampus"
+              name="university" autoComplete="off"
               value={university}
               onChange={(e) => setUniversity(e.target.value)}
-              aria-describedby={campusHintText ? "i-kampus-ipucu" : undefined}
+              {...errorProps("i-kampus", errors.university, campusHintText ? "i-kampus-ipucu" : undefined)}
             >
               {selectedCity?.universities.map((u) => (
                 <option key={u.slug} value={u.name}>
@@ -345,23 +404,28 @@ export default function IlanEklePage() {
                 </option>
               ))}
             </NativeSelect>
+            <FieldError id="i-kampus">{errors.university}</FieldError>
             {campusHintText && <FieldHint id="i-kampus-ipucu">{campusHintText}</FieldHint>}
           </div>
           <div>
             <Label htmlFor="i-mahalle">Mahalle</Label>
             <Input
               id="i-mahalle"
+              name="district" autoComplete="off"
               maxLength={LIMITS.shortText}
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
-              placeholder="Örnek: Yenişehir Mah."
+              placeholder="Örnek: Yenişehir Mah.…"
+              {...errorProps("i-mahalle", errors.district)}
             />
+            <FieldError id="i-mahalle">{errors.district}</FieldError>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2">
             <div>
               <Label htmlFor="i-ulasim">Kampüse kaç dakika</Label>
               <Input
                 id="i-ulasim"
+                name="travel_minutes" autoComplete="off"
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -369,18 +433,27 @@ export default function IlanEklePage() {
                 step={1}
                 value={travelMinutes}
                 onChange={(e) => setTravelMinutes(e.target.value)}
-                placeholder="Örnek: 10"
+                placeholder="Örnek: 10…"
                 className="tabular-nums"
-                aria-describedby="i-ulasim-ipucu"
+                {...errorProps("i-ulasim", errors.travel_minutes, "i-ulasim-ipucu")}
               />
+              <FieldError id="i-ulasim">{errors.travel_minutes}</FieldError>
             </div>
             <div>
               <Label htmlFor="i-ulasim-tur">Nasıl</Label>
-              <NativeSelect id="i-ulasim-tur" value={travelMode} onChange={(e) => setTravelMode(e.target.value)}>
+              <NativeSelect
+                id="i-ulasim-tur"
+                name="travel_mode"
+                autoComplete="off"
+                value={travelMode}
+                onChange={(e) => setTravelMode(e.target.value)}
+                {...errorProps("i-ulasim-tur", errors.travel_mode)}
+              >
                 <option value="">Seç</option>
                 <option value="yurume">Yürüyerek</option>
                 <option value="otobus">Otobüsle</option>
               </NativeSelect>
+              <FieldError id="i-ulasim-tur">{errors.travel_mode}</FieldError>
             </div>
             <FieldHint id="i-ulasim-ipucu" className="col-span-2 mt-0">
               İsteğe bağlı. Boş bırakırsan ilanda ulaşım süresi görünmez.
@@ -393,7 +466,7 @@ export default function IlanEklePage() {
             <legend className="float-left mb-1 w-full text-base font-semibold tracking-[-0.01em] text-ink sm:col-span-3">Ev hakkında</legend>
             <div>
               <Label htmlFor="i-fatura">Faturalar</Label>
-              <NativeSelect id="i-fatura" value={billsIncluded} onChange={(e) => setBillsIncluded(e.target.value)}>
+              <NativeSelect id="i-fatura" name="bills_included" autoComplete="off" value={billsIncluded} onChange={(e) => setBillsIncluded(e.target.value)}>
                 <option value="">Belirtmiyorum</option>
                 <option value="evet">Kiraya dahil</option>
                 <option value="hayir">Kiraya dahil değil</option>
@@ -401,7 +474,7 @@ export default function IlanEklePage() {
             </div>
             <div>
               <Label htmlFor="i-esya">Eşya</Label>
-              <NativeSelect id="i-esya" value={furnished} onChange={(e) => setFurnished(e.target.value)}>
+              <NativeSelect id="i-esya" name="furnished" autoComplete="off" value={furnished} onChange={(e) => setFurnished(e.target.value)}>
                 <option value="">Belirtmiyorum</option>
                 <option value="evet">Eşyalı</option>
                 <option value="hayir">Eşyasız</option>
@@ -411,6 +484,7 @@ export default function IlanEklePage() {
               <Label htmlFor="i-arkadas">Kimler kalabilir</Label>
               <NativeSelect
                 id="i-arkadas"
+                name="roommate_preference" autoComplete="off"
                 value={roommatePreference}
                 onChange={(e) => setRoommatePreference(e.target.value)}
               >
@@ -434,6 +508,7 @@ export default function IlanEklePage() {
               <Label htmlFor="i-ucret">{isHousing ? "Kira (₺)" : "Ücret (₺)"}</Label>
               <Input
                 id="i-ucret"
+                name="price" autoComplete="off"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -442,11 +517,13 @@ export default function IlanEklePage() {
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 className="tabular-nums"
+                {...errorProps("i-ucret", errors.price)}
               />
+              <FieldError id="i-ucret">{errors.price}</FieldError>
             </div>
             <div>
               <Label htmlFor="i-birim">Birim</Label>
-              <NativeSelect id="i-birim" value={priceUnit} onChange={(e) => setPriceUnit(e.target.value as PriceUnit)}>
+              <NativeSelect id="i-birim" name="price_unit" autoComplete="off" value={priceUnit} onChange={(e) => setPriceUnit(e.target.value as PriceUnit)}>
                 <option value="ay">Aylık</option>
                 <option value="saat">Saatlik</option>
                 <option value="gun">Günlük</option>
@@ -457,6 +534,7 @@ export default function IlanEklePage() {
             <Label htmlFor="i-telefon">Telefon</Label>
             <Input
               id="i-telefon"
+              name="contact_phone"
               type="tel"
               inputMode="tel"
               autoComplete="tel"
@@ -464,29 +542,36 @@ export default function IlanEklePage() {
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="05xx xxx xx xx"
+              {...errorProps("i-telefon", errors.contact_phone)}
             />
+            <FieldError id="i-telefon">{errors.contact_phone}</FieldError>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="i-ad">İlanda görünecek ad</Label>
             <Input
               id="i-ad"
+              name="contact_name"
+              autoComplete="name"
               maxLength={LIMITS.name}
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
-              aria-describedby="i-ad-ipucu"
+              {...errorProps("i-ad", errors.contact_name, "i-ad-ipucu")}
             />
+            <FieldError id="i-ad">{errors.contact_name}</FieldError>
             <FieldHint id="i-ad-ipucu">Ad ve telefon ilan sayfasında herkese açık görünür.</FieldHint>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="i-aciklama">Açıklama</Label>
             <Textarea
               id="i-aciklama"
+              name="description" autoComplete="off"
               rows={6}
               maxLength={LIMITS.description}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              aria-describedby="i-aciklama-ipucu"
+              {...errorProps("i-aciklama", errors.description, "i-aciklama-ipucu")}
             />
+            <FieldError id="i-aciklama">{errors.description}</FieldError>
             <FieldHint id="i-aciklama-ipucu">
               {isHousing
                 ? "Depozitoyu, aidatı ve sözleşme süresini yaz."
@@ -499,8 +584,8 @@ export default function IlanEklePage() {
         </fieldset>
 
         <div className="flex justify-end border-t border-line bg-paper-2 px-5 py-4 sm:px-6">
-          <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
-            {submitting ? "Kaydediliyor…" : "İlanı yayınla"}
+          <Button type="submit" loading={submitting} className="w-full sm:w-auto">
+            İlanı yayınla
           </Button>
         </div>
       </form>

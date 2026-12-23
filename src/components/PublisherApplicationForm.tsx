@@ -4,9 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import {
+  FieldError,
+  FieldErrors,
+  FieldHint,
+  Input,
+  Label,
+  NativeSelect,
+  Textarea,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { LIMITS, cleanText, validatePhone } from "@/lib/validation";
 import { ROLE_HIERARCHY, UserRole, hasMinimumRole } from "@/types/roles";
 
@@ -18,7 +29,6 @@ const APPLICANT_TYPES = [
 ] as const;
 type ApplicantType = (typeof APPLICANT_TYPES)[number]["value"];
 
-type Field = "org" | "phone" | "note";
 type LastApplication = "pending" | "approved" | "rejected" | null;
 
 const LOGIN_NEXT = `/giris?next=${encodeURIComponent("/ev-sahipleri#basvuru")}`;
@@ -35,8 +45,12 @@ export function PublisherApplicationForm() {
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{ field: Field | null; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [dirty, setDirty] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // A sent (or already pending) application replaces the form, so nothing is left to lose.
+  useUnsavedWarning(dirty && !submitted && lastApplication !== "pending");
 
   useEffect(() => {
     let active = true;
@@ -80,21 +94,25 @@ export function PublisherApplicationForm() {
     if (!userId || submitting) return;
     setError(null);
 
+    const form = e.currentTarget as HTMLFormElement;
     const org = cleanText(organizationName, "Ad soyad ya da işletme adı", LIMITS.title);
-    if (!org.ok) return setError({ field: "org", text: org.error });
-    if (org.value.length < 2) {
-      return setError({ field: "org", text: "Ad soyad ya da işletme adı en az 2 karakter olmalı." });
-    }
     const tel = validatePhone(phone);
-    if (!tel.ok) return setError({ field: "phone", text: tel.error });
     const text = cleanText(note, "Kısa açıklama", LIMITS.note);
-    if (!text.ok) return setError({ field: "note", text: text.error });
-    if (!APPLICANT_TYPES.some((t) => t.value === applicantType)) {
-      return setError({ field: null, text: "Geçerli bir başvuru türü seç." });
-    }
-    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) {
-      return setError({ field: null, text: "Geçerli bir şehir seç." });
-    }
+    const invalid: FieldErrors = {
+      applicant_type: APPLICANT_TYPES.some((t) => t.value === applicantType)
+        ? undefined
+        : "Geçerli bir başvuru türü seç.",
+      city_slug: PILOT_CITIES.some((c) => c.slug === citySlug) ? undefined : "Geçerli bir şehir seç.",
+      organization_name: !org.ok
+        ? org.error
+        : org.value.length < 2
+          ? "Ad soyad ya da işletme adı en az 2 karakter olmalı."
+          : undefined,
+      phone: tel.ok ? undefined : tel.error,
+      note: text.ok ? undefined : text.error,
+    };
+    setErrors(invalid);
+    if (!org.ok || !tel.ok || !text.ok || Object.values(invalid).some(Boolean)) return focusFirstInvalid(form);
 
     setSubmitting(true);
     try {
@@ -113,12 +131,12 @@ export function PublisherApplicationForm() {
           setLastApplication("pending");
           return;
         }
-        setError({ field: null, text: "Başvuru gönderilemedi. Bilgilerini kontrol edip tekrar dene." });
+        setError("Başvuru gönderilemedi. Bilgilerini kontrol edip tekrar dene.");
         return;
       }
       setSubmitted(true);
     } catch {
-      setError({ field: null, text: "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." });
+      setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
     } finally {
       setSubmitting(false);
     }
@@ -177,19 +195,22 @@ export function PublisherApplicationForm() {
     );
   }
 
-  const describedBy = (field: Field, hint?: string) =>
-    [error?.field === field ? "basvuru-hata" : null, hint].filter(Boolean).join(" ") || undefined;
-
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-5 sm:grid-cols-2">
+    <form
+      method="post"
+      onSubmit={handleSubmit}
+      onChange={() => setDirty(true)}
+      noValidate
+      className="grid gap-5 sm:grid-cols-2"
+    >
       {lastApplication === "rejected" && (
         <Alert tone="info" className="sm:col-span-2">
           Önceki başvurun onaylanmadı. Bilgileri güncelleyip yeniden başvurabilirsin.
         </Alert>
       )}
       {error && (
-        <Alert tone="error" id="basvuru-hata" className="sm:col-span-2">
-          {error.text}
+        <Alert tone="error" className="sm:col-span-2">
+          {error}
         </Alert>
       )}
 
@@ -197,6 +218,9 @@ export function PublisherApplicationForm() {
         <Label htmlFor="b-tur">Başvuru türü</Label>
         <NativeSelect
           id="b-tur"
+          name="applicant_type"
+          autoComplete="off"
+          {...errorProps("b-tur", errors.applicant_type)}
           value={applicantType}
           onChange={(e) => setApplicantType(e.target.value as ApplicantType)}
         >
@@ -206,36 +230,47 @@ export function PublisherApplicationForm() {
             </option>
           ))}
         </NativeSelect>
+        <FieldError id="b-tur">{errors.applicant_type}</FieldError>
       </div>
 
       <div>
         <Label htmlFor="b-sehir">Şehir</Label>
-        <NativeSelect id="b-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
+        <NativeSelect
+          id="b-sehir"
+          name="city_slug"
+          autoComplete="off"
+          value={citySlug}
+          onChange={(e) => setCitySlug(e.target.value)}
+          {...errorProps("b-sehir", errors.city_slug)}
+        >
           {PILOT_CITIES.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}
             </option>
           ))}
         </NativeSelect>
+        <FieldError id="b-sehir">{errors.city_slug}</FieldError>
       </div>
 
       <div>
         <Label htmlFor="b-ad">Ad soyad ya da işletme adı</Label>
         <Input
           id="b-ad"
+          name="organization_name"
           autoComplete="organization"
           maxLength={LIMITS.title}
           value={organizationName}
           onChange={(e) => setOrganizationName(e.target.value)}
-          aria-invalid={error?.field === "org" || undefined}
-          aria-describedby={describedBy("org")}
+          {...errorProps("b-ad", errors.organization_name)}
         />
+        <FieldError id="b-ad">{errors.organization_name}</FieldError>
       </div>
 
       <div>
         <Label htmlFor="b-tel">Telefon</Label>
         <Input
           id="b-tel"
+          name="phone"
           type="tel"
           autoComplete="tel"
           inputMode="tel"
@@ -243,30 +278,32 @@ export function PublisherApplicationForm() {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="05xx xxx xx xx"
-          aria-invalid={error?.field === "phone" || undefined}
-          aria-describedby={describedBy("phone")}
+          {...errorProps("b-tel", errors.phone)}
         />
+        <FieldError id="b-tel">{errors.phone}</FieldError>
       </div>
 
       <div className="sm:col-span-2">
         <Label htmlFor="b-not">Kısa açıklama</Label>
         <Textarea
           id="b-not"
+          name="note"
+          autoComplete="off"
           rows={4}
           maxLength={LIMITS.note}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          aria-invalid={error?.field === "note" || undefined}
-          aria-describedby={describedBy("note", "b-not-ipucu")}
+          {...errorProps("b-not", errors.note, "b-not-ipucu")}
         />
+        <FieldError id="b-not">{errors.note}</FieldError>
         <FieldHint id="b-not-ipucu">
           Kaç daire ya da oda verdiğinizi ve hangi kampüse yakın olduğunu yazın.
         </FieldHint>
       </div>
 
       <div className="sm:col-span-2">
-        <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
-          {submitting ? "Gönderiliyor…" : "Başvuruyu gönder"}
+        <Button type="submit" loading={submitting} className="w-full sm:w-auto">
+          Başvuruyu gönder
         </Button>
       </div>
     </form>

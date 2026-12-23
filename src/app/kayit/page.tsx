@@ -5,12 +5,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect } from "@/components/ui/input";
+import {
+  FieldError,
+  FieldErrors,
+  FieldHint,
+  Input,
+  Label,
+  NativeSelect,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
 import { PILOT_CITIES } from "@/data/pilotData";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
-
-type Field = "name" | "username" | "email" | "password" | null;
 
 const MIN_PASSWORD = 8;
 
@@ -21,27 +28,33 @@ export default function KayitPage() {
   const [citySlug, setCitySlug] = useState<string>(PILOT_CITIES[0]?.slug ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<{ field: Field; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  const fail = (field: Field, text: string) => setError({ field, text });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
     setError(null);
+    const form = e.currentTarget as HTMLFormElement;
+    const fail = (field: string, text: string) => {
+      setErrors({ [field]: text });
+      focusFirstInvalid(form);
+    };
 
     const name = cleanText(fullName, "Ad soyad", LIMITS.name);
-    if (!name.ok) return fail("name", name.error);
     const handle = normalizeUsername(username);
-    if (!handle.ok) return fail("username", handle.error);
     const mail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return fail("email", "Geçerli bir e-posta adresi yaz.");
-    if (password.length < MIN_PASSWORD) {
-      return fail("password", `Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
-    }
-    if (!PILOT_CITIES.some((c) => c.slug === citySlug)) return fail(null, "Listeden bir şehir seç.");
+    const invalid: FieldErrors = {
+      full_name: name.ok ? undefined : name.error,
+      username: handle.ok ? undefined : handle.error,
+      city_slug: PILOT_CITIES.some((c) => c.slug === citySlug) ? undefined : "Listeden bir şehir seç.",
+      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? undefined : "Geçerli bir e-posta adresi yaz.",
+      password: password.length < MIN_PASSWORD ? `Şifre en az ${MIN_PASSWORD} karakter olmalı.` : undefined,
+    };
+    setErrors(invalid);
+    if (!name.ok || !handle.ok || Object.values(invalid).some(Boolean)) return focusFirstInvalid(form);
 
     setLoading(true);
     try {
@@ -60,7 +73,7 @@ export default function KayitPage() {
         } else if (msg.includes("password")) {
           fail("password", "Şifre yeterince güçlü değil. Harf ve rakam karıştırarak daha uzun bir şifre seç.");
         } else {
-          fail(null, "Hesap açılamadı. Bilgilerini kontrol edip tekrar dene.");
+          setError("Hesap açılamadı. Bilgilerini kontrol edip tekrar dene.");
         }
         setLoading(false);
         return;
@@ -74,14 +87,10 @@ export default function KayitPage() {
       setNeedsConfirm(true);
       setLoading(false);
     } catch {
-      fail(null, "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
+      setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
       setLoading(false);
     }
   };
-
-  const invalid = (field: Field) => (error?.field === field ? true : undefined);
-  const describedBy = (field: Field, hint?: string) =>
-    [error?.field === field ? "kayit-hata" : null, hint].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="border-b border-line bg-paper-2">
@@ -103,60 +112,74 @@ export default function KayitPage() {
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+          <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             {error && (
-              <Alert tone="error" id="kayit-hata">
-                {error.text}
+              <Alert tone="error">
+                {error}
               </Alert>
             )}
             <div>
               <Label htmlFor="k-ad">Ad soyad</Label>
               <Input
                 id="k-ad"
+                name="full_name"
                 autoComplete="name"
                 maxLength={LIMITS.name}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                aria-invalid={invalid("name")}
-                aria-describedby={describedBy("name")}
+                {...errorProps("k-ad", errors.full_name)}
               />
+              <FieldError id="k-ad">{errors.full_name}</FieldError>
             </div>
             <div>
               <Label htmlFor="k-kullanici">Kullanıcı adı</Label>
               <Input
                 id="k-kullanici"
+                name="username"
+                spellCheck={false}
                 autoComplete="username"
                 autoCapitalize="none"
                 maxLength={30}
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                aria-invalid={invalid("username")}
-                aria-describedby={describedBy("username", "k-kullanici-ipucu")}
+                {...errorProps("k-kullanici", errors.username, "k-kullanici-ipucu")}
               />
+              <FieldError id="k-kullanici">{errors.username}</FieldError>
               <FieldHint id="k-kullanici-ipucu">3-30 karakter: küçük harf, rakam, alt çizgi ya da nokta.</FieldHint>
             </div>
             <div>
               <Label htmlFor="k-sehir">Okuduğun ya da okuyacağın şehir</Label>
-              <NativeSelect id="k-sehir" value={citySlug} onChange={(e) => setCitySlug(e.target.value)}>
+              <NativeSelect
+                id="k-sehir"
+                name="city_slug"
+                autoComplete="off"
+                value={citySlug}
+                onChange={(e) => setCitySlug(e.target.value)}
+                {...errorProps("k-sehir", errors.city_slug)}
+              >
                 {PILOT_CITIES.map((c) => (
                   <option key={c.slug} value={c.slug}>
                     {c.name}
                   </option>
                 ))}
               </NativeSelect>
+              <FieldError id="k-sehir">{errors.city_slug}</FieldError>
             </div>
             <div>
               <Label htmlFor="k-eposta">E-posta</Label>
               <Input
                 id="k-eposta"
+                name="email"
                 type="email"
+                spellCheck={false}
+                autoCapitalize="none"
                 autoComplete="email"
                 inputMode="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                aria-invalid={invalid("email")}
-                aria-describedby={describedBy("email", "k-eposta-ipucu")}
+                {...errorProps("k-eposta", errors.email, "k-eposta-ipucu")}
               />
+              <FieldError id="k-eposta">{errors.email}</FieldError>
               <FieldHint id="k-eposta-ipucu">
                 Üniversite adresini (.edu.tr) yazarsan, onayladığında hesabına “.edu.tr doğrulamalı”
                 işareti eklenir.
@@ -166,38 +189,39 @@ export default function KayitPage() {
               <Label htmlFor="k-sifre">Şifre</Label>
               <Input
                 id="k-sifre"
+                name="password"
                 type="password"
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={invalid("password")}
-                aria-describedby={describedBy("password", "k-sifre-ipucu")}
+                {...errorProps("k-sifre", errors.password, "k-sifre-ipucu")}
               />
+              <FieldError id="k-sifre">{errors.password}</FieldError>
               <FieldHint id="k-sifre-ipucu">En az {MIN_PASSWORD} karakter.</FieldHint>
             </div>
 
             <p className="text-sm leading-relaxed text-ink-2">
               Hesap açarak{" "}
-              <Link href="/yasal/kullanim-kosullari" className="underline">
+              <Link href="/yasal/kullanim-kosullari" className="underline hover:text-ink">
                 kullanım koşullarını
               </Link>{" "}
               kabul etmiş olursun. Verilerini nasıl işlediğimiz{" "}
-              <Link href="/yasal/kvkk" className="underline">
+              <Link href="/yasal/kvkk" className="underline hover:text-ink">
                 KVKK aydınlatma metninde
               </Link>
               .
             </p>
 
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? "Hesap açılıyor…" : "Hesap aç"}
+            <Button type="submit" loading={loading} className="w-full">
+              Hesap aç
             </Button>
           </form>
         )}
 
         <p className="mt-8 border-t border-line pt-5 text-sm text-ink-2">
           Zaten hesabın var mı?{" "}
-          <Link href="/giris" className="text-accent underline">
+          <Link href="/giris" className="text-accent underline hover:text-accent-hover max-sm:inline-block max-sm:py-3">
             Giriş yap
           </Link>
         </p>
