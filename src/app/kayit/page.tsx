@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -32,6 +32,15 @@ export default function KayitPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Navigation only hides this page and keeps its state, so the next visitor would find the password.
+  useLayoutEffect(
+    () => () => {
+      setPassword("");
+      setLoading(false);
+    },
+    []
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +91,9 @@ export default function KayitPage() {
       }
 
       if (data.session) {
+        setFullName("");
+        setUsername("");
+        setEmail("");
         router.push("/profil");
         router.refresh();
         return;

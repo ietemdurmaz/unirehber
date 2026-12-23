@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +24,16 @@ export default function GirisPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+
+  // Navigation only hides this page and keeps its state, so the next visitor would find the password.
+  useLayoutEffect(
+    () => () => {
+      setPassword("");
+      setShowPassword(false);
+      setLoading(false);
+    },
+    []
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,6 +71,7 @@ export default function GirisPage() {
         return;
       }
 
+      setEmail("");
       // Read at submit time: avoids useSearchParams, which would need a Suspense boundary here.
       const next = new URLSearchParams(window.location.search).get("next");
       router.push(safeRedirectPath(next));
