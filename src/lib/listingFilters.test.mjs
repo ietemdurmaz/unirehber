@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterListings, listingType, parseBudget, parseMaxTravel, parseTypeFilter } from "./listingFilters.ts";
+import {
+  filterListings,
+  listingType,
+  parseBudget,
+  parseExplorerState,
+  parseMaxTravel,
+  parseTypeFilter,
+  serializeExplorerState,
+} from "./listingFilters.ts";
 
 const base = {
   category: "ev-oda",
@@ -89,4 +97,37 @@ test("travel, furniture and roommate filters skip listings that do not state the
   assert.equal(parseMaxTravel("0"), null);
   assert.equal(parseMaxTravel("25"), null);
   assert.equal(parseMaxTravel(["15"]), null);
+});
+
+const cities = [
+  { slug: "kirsehir", universities: [{ slug: "ahi-evran" }] },
+  { slug: "ankara", universities: [{ slug: "gazi" }] },
+];
+const types = ["daire", "oda", "yurt"];
+const parse = (qs, t = types) => parseExplorerState(new URLSearchParams(qs), cities, t);
+
+test("explorer state round-trips through the query string", () => {
+  const qs =
+    "sehir=ankara&universite=gazi&tip=oda&butce=9000&sure=15&esya=evet&arkadas=kadin&q=merkez+&sira=ucuz&gorunum=harita";
+  assert.equal(serializeExplorerState(parse(qs), new URLSearchParams(qs)), qs);
+  assert.equal(parse(qs).query, "merkez ");
+  assert.equal(serializeExplorerState(parse(""), new URLSearchParams("tur=ev-oda")), "tur=ev-oda");
+});
+
+test("explorer state ignores bad URL values", () => {
+  const bad = parse(
+    "sehir=x&universite=nope&tip=toString&butce=-5&sure=25&esya=1&arkadas=all&sira=price&gorunum=x"
+  );
+  assert.deepEqual(bad, parse(""));
+  assert.equal(parse("sehir=ankara&universite=ahi-evran").university, "all");
+  assert.equal(parse("universite=gazi").university, "gazi");
+  assert.equal(parse("q=" + "a".repeat(500)).query.length, 100);
+});
+
+test("job pages ignore housing filters and the legacy dorm link can be cleared", () => {
+  const jobs = parse("tip=oda&butce=9000&sure=15&esya=evet&arkadas=kadin", []);
+  assert.deepEqual(jobs, parse("", []));
+  assert.equal(parse("tur=yurt").type, "yurt");
+  const cleared = { ...parse("tur=yurt"), type: "all" };
+  assert.equal(serializeExplorerState(cleared, new URLSearchParams("tur=yurt")), "");
 });

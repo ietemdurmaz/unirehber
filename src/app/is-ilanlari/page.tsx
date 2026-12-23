@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ExplorerParams, ListingExplorer } from "@/components/ListingExplorer";
+import { ListingExplorer } from "@/components/ListingExplorer";
 import { ListingsFallback, PageIntro } from "@/app/_ui/PageIntro";
 
 export const metadata: Metadata = {
@@ -8,11 +8,12 @@ export const metadata: Metadata = {
   description: "Ders saatlerine uyan kafe, mağaza, özel ders ve uzaktan part-time işler.",
 };
 
-type Props = { searchParams: Promise<ExplorerParams> };
+type Props = { searchParams: Promise<unknown> };
 
 async function Content({ searchParams }: Props) {
-  const params = await searchParams;
-  return <ListingExplorer key={JSON.stringify(params)} mode="part-time" params={params} />;
+  // Awaited so the filters render on the server; the explorer reads the values from the URL.
+  await searchParams;
+  return <ListingExplorer mode="part-time" />;
 }
 
 export default function IsIlanlariPage({ searchParams }: Props) {
