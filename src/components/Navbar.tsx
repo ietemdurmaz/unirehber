@@ -289,7 +289,7 @@ export function Navbar() {
             onClick={() => toggle("mobile")}
             aria-expanded={open === "mobile"}
             aria-controls="mobil-menu"
-            className="flex h-8 items-center gap-2 rounded-md border border-line-2 px-3 text-sm text-ink hover:bg-paper-3 lg:hidden"
+            className="flex h-8 items-center gap-2 rounded-md border border-line-strong px-3 text-sm text-ink hover:bg-paper-3 lg:hidden"
           >
             {open === "mobile" ? "Kapat" : "Menü"}
           </button>
