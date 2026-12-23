@@ -51,7 +51,11 @@ export default function GirisPage() {
         setError(
           signInError.code === "email_not_confirmed"
             ? "E-posta adresini henüz onaylamadın. Gelen kutundaki onay bağlantısına tıkla."
-            : "E-posta ya da şifre yanlış. Tekrar dene."
+            : signInError.status === 0
+              ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene."
+              : signInError.status === 400
+                ? "E-posta ya da şifre yanlış. Tekrar dene."
+                : "Şu anda giriş yapılamıyor. Biraz sonra tekrar dene."
         );
         setLoading(false);
         return;

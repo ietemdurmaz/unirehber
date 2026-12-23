@@ -72,6 +72,8 @@ export default function KayitPage() {
           fail("username", "Bu kullanıcı adı alınmış olabilir. Başka bir kullanıcı adı dene.");
         } else if (msg.includes("password")) {
           fail("password", "Şifre yeterince güçlü değil. Harf ve rakam karıştırarak daha uzun bir şifre seç.");
+        } else if (signUpError.status === 0) {
+          setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
         } else {
           setError("Hesap açılamadı. Bilgilerini kontrol edip tekrar dene.");
         }
