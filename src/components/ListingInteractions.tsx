@@ -27,19 +27,27 @@ type Notice = { tone: "error" | "success" | "info"; text: string } | null;
 
 const REVIEWS_LIMIT = 50;
 
+/**
+ * Lays out the detail body so favourite/report (aside) and reviews (main column) share one
+ * session lookup. DOM order is the phone order: listing, price and contact, then reviews.
+ */
 export function ListingInteractions({
   listingId,
   contactPhone,
+  main,
+  info,
 }: {
   listingId: string;
   contactPhone: string;
+  main: React.ReactNode;
+  info: React.ReactNode;
 }) {
   const validId = isUuid(listingId);
   const [userId, setUserId] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // session, reviews and favourite
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -47,6 +55,7 @@ export function ListingInteractions({
   const [reportReason, setReportReason] = useState("");
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [reviewNotice, setReviewNotice] = useState<Notice>(null);
 
   const telPhone = sanitizePhone(contactPhone);
   const whatsappPhone = toWhatsAppNumber(contactPhone);
@@ -84,7 +93,7 @@ export function ListingInteractions({
       if (!active) return;
 
       if (reviewRes.error) {
-        setNotice({ tone: "error", text: "Yorumlar yüklenemedi. Sayfayı yenileyip tekrar dene." });
+        setReviewNotice({ tone: "error", text: "Yorumlar yüklenemedi. Sayfayı yenileyip tekrar dene." });
       } else {
         setReviews((reviewRes.data ?? []) as ReviewRow[]);
       }
@@ -93,10 +102,10 @@ export function ListingInteractions({
 
     load()
       .catch(() => {
-        if (active) setNotice({ tone: "error", text: "Bağlantı kurulamadı; yorumlar ve favori durumu yüklenemedi." });
+        if (active) setReviewNotice({ tone: "error", text: "Bağlantı kurulamadı; yorumlar ve favori durumu yüklenemedi." });
       })
       .finally(() => {
-        if (active) setReviewsLoading(false);
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -174,12 +183,12 @@ export function ListingInteractions({
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || submitting || !validId) return;
-    setNotice(null);
+    setReviewNotice(null);
 
     const stars = validateRating(rating);
-    if (!stars.ok) return setNotice({ tone: "error", text: "Bir puan seç (1 ile 5 arası)." });
+    if (!stars.ok) return setReviewNotice({ tone: "error", text: "Bir puan seç (1 ile 5 arası)." });
     const text = cleanText(comment, "Yorum", LIMITS.comment);
-    if (!text.ok) return setNotice({ tone: "error", text: text.error });
+    if (!text.ok) return setReviewNotice({ tone: "error", text: text.error });
 
     setSubmitting(true);
     try {
@@ -190,7 +199,7 @@ export function ListingInteractions({
         .single();
 
       if (error || !data) {
-        setNotice({
+        setReviewNotice({
           tone: "error",
           text:
             error?.code === "23505"
@@ -201,167 +210,201 @@ export function ListingInteractions({
         setReviews((prev) => [data as ReviewRow, ...prev]);
         setComment("");
         setRating(0);
-        setNotice({ tone: "success", text: "Yorumun eklendi." });
+        setReviewNotice({ tone: "success", text: "Yorumun eklendi." });
       }
     } catch {
-      setNotice({ tone: "error", text: "Bağlantı kurulamadı; yorum gönderilemedi." });
+      setReviewNotice({ tone: "error", text: "Bağlantı kurulamadı; yorum gönderilemedi." });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-2">
-        {telPhone && (
-          <>
-            <a href={`tel:${telPhone}`} className={buttonVariants()}>
-              Ara
-            </a>
-            <a
-              href={`https://wa.me/${whatsappPhone}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              WhatsApp
-            </a>
-          </>
-        )}
-        {userId ? (
-          <Button
-            variant="outline"
-            onClick={toggleFavorite}
-            disabled={favoriteBusy}
-            aria-pressed={isFavorite}
-            className="col-span-2"
-          >
-            {isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
-          </Button>
-        ) : (
-          <Link href={loginHref} className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}>
-            Favorilere eklemek için giriş yap
-          </Link>
-        )}
-      </div>
+    <div className="shell grid lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
+      <div className="min-w-0 py-8 lg:col-span-8 lg:py-10 lg:pr-8">{main}</div>
 
-      {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
-
-      <div className="border-t border-line pt-4">
-        {userId ? (
-          <Button
-            variant="link"
-            onClick={() => setReportOpen((prev) => !prev)}
-            aria-expanded={reportOpen}
-            aria-controls="ilan-bildir"
-            className="text-danger hover:text-danger"
-          >
-            İlanı bildir
-          </Button>
-        ) : (
-          <p className="text-sm text-ink-2">
-            Şüpheli bir ilan mı?{" "}
-            <Link href={loginHref} className="text-accent underline">
-              Giriş yapıp bildir
-            </Link>
-          </p>
-        )}
-
-        {reportOpen && (
-          <form id="ilan-bildir" onSubmit={handleReportSubmit} className="mt-3 space-y-3">
-            <Label htmlFor="bildir-neden">Neden bildiriyorsun?</Label>
-            <Textarea
-              id="bildir-neden"
-              rows={3}
-              value={reportReason}
-              maxLength={LIMITS.reason}
-              onChange={(e) => setReportReason(e.target.value)}
-              placeholder="Örnek: evi görmeden kapora istedi, fiyat yanlış"
-            />
-            <div className="flex gap-2">
-              <Button type="submit" variant="danger" size="sm" disabled={reporting}>
-                {reporting ? "Gönderiliyor…" : "Bildirimi gönder"}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setReportOpen(false)}>
-                Vazgeç
-              </Button>
+      <aside
+        aria-label="İlan bilgileri ve iletişim"
+        className="min-w-0 border-t border-line py-8 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0 lg:py-0 lg:pl-7"
+      >
+        {/* Sticks only when the window is tall enough to show all of it; the open report form would not fit. */}
+        <div
+          className={cn("space-y-4 lg:py-8", !reportOpen && "lg:[@media(min-height:56rem)]:sticky lg:[@media(min-height:56rem)]:top-[var(--nav-h)]")}
+        >
+          {info}
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-2">
+              {telPhone && (
+                <>
+                  <a href={`tel:${telPhone}`} className={buttonVariants()}>
+                    Ara
+                  </a>
+                  <a
+                    href={`https://wa.me/${whatsappPhone}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    WhatsApp
+                  </a>
+                </>
+              )}
+              {loading ? (
+                <Button variant="outline" disabled className="col-span-2">
+                  Favori durumu yükleniyor…
+                </Button>
+              ) : userId ? (
+                <Button
+                  variant="outline"
+                  onClick={toggleFavorite}
+                  disabled={favoriteBusy}
+                  aria-pressed={isFavorite}
+                  className="col-span-2"
+                >
+                  {favoriteBusy ? "Kaydediliyor…" : isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}
+                </Button>
+              ) : (
+                <Link href={loginHref} className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}>
+                  Favorilere eklemek için giriş yap
+                </Link>
+              )}
             </div>
-          </form>
-        )}
-      </div>
 
-      <section aria-labelledby="yorumlar" className="border-t border-line pt-5">
-        <h2 id="yorumlar" className="text-base text-ink">
-          Öğrenci yorumları{" "}
-          {!reviewsLoading && <span className="font-mono text-sm font-normal tabular-nums text-ink-2">{reviews.length}</span>}
-        </h2>
+            {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
-        {userId ? (
-          <form onSubmit={handleReviewSubmit} className="mt-4 space-y-3">
-            <fieldset>
-              <legend className="mb-1.5 text-sm font-medium text-ink">Puanın</legend>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <label key={n} className="relative">
-                    <input
-                      type="radio"
-                      name="puan"
-                      value={n}
-                      checked={rating === n}
-                      onChange={() => setRating(n)}
-                      className="peer sr-only"
-                    />
-                    <span className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-line-strong font-mono text-sm tabular-nums text-ink hover:bg-paper-3 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
-                      {n}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div>
-              <Label htmlFor="yorum">Yorumun</Label>
-              <Textarea
-                id="yorum"
-                rows={3}
-                value={comment}
-                maxLength={LIMITS.comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Bu ev ya da işyeri hakkındaki deneyimin"
-              />
-            </div>
-            <Button type="submit" variant="ink" size="sm" disabled={submitting}>
-              {submitting ? "Gönderiliyor…" : "Yorumu gönder"}
-            </Button>
-          </form>
-        ) : (
-          <p className="mt-2 text-sm text-ink-2">
-            Yorum yazmak için{" "}
-            <Link href={loginHref} className="text-accent underline">
-              giriş yap
-            </Link>
-            .
-          </p>
-        )}
-
-        {reviewsLoading ? (
-          <p role="status" className="mt-4 text-sm text-ink-2">
-            Yorumlar yükleniyor…
-          </p>
-        ) : reviews.length === 0 ? (
-          <p className="mt-4 text-sm text-ink-2">Henüz yorum yok.</p>
-        ) : (
-          <ul className="mt-4 border-t border-line">
-            {reviews.map((rev) => (
-              <li key={rev.id} className="border-b border-line py-3">
-                <p className="flex justify-between font-mono text-xs text-ink-2">
-                  <span className="tabular-nums">Puan {rev.rating}/5</span>
-                  <span className="tabular-nums">{new Date(rev.created_at).toLocaleDateString("tr-TR")}</span>
+            <div className="border-t border-line pt-4">
+              {userId ? (
+                <Button
+                  variant="link"
+                  onClick={() => setReportOpen((prev) => !prev)}
+                  aria-expanded={reportOpen}
+                  aria-controls="ilan-bildir"
+                  className="text-danger hover:text-danger"
+                >
+                  İlanı bildir
+                </Button>
+              ) : (
+                <p className="text-sm text-ink-2">
+                  Şüpheli bir ilan mı?{" "}
+                  <Link href={loginHref} className="text-accent underline hover:text-accent-hover">
+                    Giriş yapıp bildir
+                  </Link>
                 </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink">{rev.comment}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+              )}
+
+              {reportOpen && (
+                <form id="ilan-bildir" onSubmit={handleReportSubmit} className="mt-3 space-y-3">
+                  <Label htmlFor="bildir-neden">Neden bildiriyorsun?</Label>
+                  <Textarea
+                    id="bildir-neden"
+                    name="neden"
+                    autoComplete="off"
+                    rows={3}
+                    value={reportReason}
+                    maxLength={LIMITS.reason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    placeholder="Örnek: evi görmeden kapora istedi, fiyat yanlış…"
+                  />
+                  <div className="flex gap-2">
+                    <Button type="submit" variant="danger" size="sm" disabled={reporting}>
+                      {reporting ? "Gönderiliyor…" : "Bildirimi gönder"}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setReportOpen(false)}>
+                      Vazgeç
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section
+        aria-labelledby="yorumlar"
+        className="min-w-0 border-t border-line py-8 lg:col-span-8 lg:pr-8"
+      >
+        <div className="max-w-[40rem]">
+          <h2 id="yorumlar" className="text-base text-ink">
+            Öğrenci yorumları{" "}
+            {!loading && <span className="font-mono text-sm font-normal tabular-nums text-ink-2">{reviews.length}</span>}
+          </h2>
+
+          {reviewNotice && (
+            <Alert tone={reviewNotice.tone} className="mt-4">
+              {reviewNotice.text}
+            </Alert>
+          )}
+
+          {userId ? (
+            <form onSubmit={handleReviewSubmit} className="mt-4 space-y-3">
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-medium text-ink">Puanın</legend>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <label key={n} className="relative">
+                      <input
+                        type="radio"
+                        name="puan"
+                        value={n}
+                        checked={rating === n}
+                        onChange={() => setRating(n)}
+                        className="peer sr-only"
+                      />
+                      <span className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md border border-line-strong font-mono text-sm tabular-nums text-ink hover:bg-paper-3 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-checked:hover:bg-ink/85 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+                        {n}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div>
+                <Label htmlFor="yorum">Yorumun</Label>
+                <Textarea
+                  id="yorum"
+                  name="yorum"
+                  autoComplete="off"
+                  rows={3}
+                  value={comment}
+                  maxLength={LIMITS.comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Bu ev ya da işyeri hakkındaki deneyimin…"
+                />
+              </div>
+              <Button type="submit" variant="ink" size="sm" disabled={submitting}>
+                {submitting ? "Gönderiliyor…" : "Yorumu gönder"}
+              </Button>
+            </form>
+          ) : (
+            <p className="mt-2 text-sm text-ink-2">
+              Yorum yazmak için{" "}
+              <Link href={loginHref} className="text-accent underline hover:text-accent-hover">
+                giriş yap
+              </Link>
+              .
+            </p>
+          )}
+
+          {loading ? (
+            <p role="status" className="mt-4 text-sm text-ink-2">
+              Yorumlar yükleniyor…
+            </p>
+          ) : reviews.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-2">Henüz yorum yok.</p>
+          ) : (
+            <ul className="mt-4 border-t border-line">
+              {reviews.map((rev) => (
+                <li key={rev.id} className="border-b border-line py-3">
+                  <p className="flex justify-between font-mono text-xs text-ink-2">
+                    <span className="tabular-nums">Puan {rev.rating}/5</span>
+                    <span className="tabular-nums">{new Date(rev.created_at).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</span>
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{rev.comment}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </div>
   );
