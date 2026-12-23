@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -20,38 +20,33 @@ import { createClient } from "@/lib/supabase/client";
 import { LIMITS, cleanText, normalizeUsername } from "@/lib/validation";
 
 const MIN_PASSWORD = 8;
+const DEFAULT_CITY: string = PILOT_CITIES[0]?.slug ?? "";
 
 export default function KayitPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [citySlug, setCitySlug] = useState<string>(PILOT_CITIES[0]?.slug ?? "");
+  const [citySlug, setCitySlug] = useState(DEFAULT_CITY);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [needsConfirm, setNeedsConfirm] = useState(false);
+  // null: show the form; "": account created, but the page was left since, so no address is shown.
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const visit = useRef(0);
 
-  // Navigation only hides this page and keeps its state, so the next visitor would find the password.
+  // Navigation only hides this page and keeps its state, so the next visitor would find the password
+  // and the "check your inbox" screen; an unfinished form keeps its other fields.
   useLayoutEffect(
     () => () => {
+      visit.current += 1;
       setPassword("");
       setLoading(false);
+      setConfirmEmail(null);
     },
     []
   );
-
-  // Same for the "check your inbox" screen; an unfinished form keeps its other fields.
-  useLayoutEffect(() => {
-    if (!needsConfirm) return;
-    return () => {
-      setNeedsConfirm(false);
-      setFullName("");
-      setUsername("");
-      setEmail("");
-    };
-  }, [needsConfirm]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,6 +71,7 @@ export default function KayitPage() {
     setErrors(invalid);
     if (!name.ok || !handle.ok || Object.values(invalid).some(Boolean)) return focusFirstInvalid(form);
 
+    const submittedVisit = visit.current;
     setLoading(true);
     try {
       const { data, error: signUpError } = await createClient().auth.signUp({
@@ -101,15 +97,16 @@ export default function KayitPage() {
         return;
       }
 
+      setFullName("");
+      setUsername("");
+      setCitySlug(DEFAULT_CITY);
+      setEmail("");
       if (data.session) {
-        setFullName("");
-        setUsername("");
-        setEmail("");
         router.push("/profil");
         router.refresh();
         return;
       }
-      setNeedsConfirm(true);
+      setConfirmEmail(visit.current === submittedVisit ? mail : "");
       setLoading(false);
     } catch {
       setError("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.");
@@ -126,10 +123,10 @@ export default function KayitPage() {
           E-posta adresin gizli kalır. Toplulukta yalnızca kullanıcı adın görünür.
         </p>
 
-        {needsConfirm ? (
+        {confirmEmail !== null ? (
           <div className="mt-8 space-y-4">
             <Alert tone="success">
-              Hesabın oluşturuldu. {email.trim()} adresine bir onay bağlantısı gönderdik; bağlantıya
+              Hesabın oluşturuldu. {confirmEmail || "E-posta"} adresine bir onay bağlantısı gönderdik; bağlantıya
               tıkladıktan sonra giriş yapabilirsin.
             </Alert>
             <Link href="/giris" className={buttonVariants({ variant: "outline" })}>
