@@ -254,14 +254,14 @@ export function ListingExplorer({ mode, params }: { mode: ExplorerMode; params: 
               aria-label="Sıralama"
               value={sort}
               onValueChange={(v) => setSort(v as SortOrder)}
-              className="h-8 w-auto gap-3 border-line-2 text-[13px]"
+              className="h-8 w-auto gap-3 text-[13px]"
               options={[
                 { value: "new", label: "En yeni" },
                 { value: "price-asc", label: "Ucuzdan pahalıya" },
                 { value: "price-desc", label: "Pahalıdan ucuza" },
               ]}
             />
-            <div role="group" aria-label="Görünüm" className="flex h-8 rounded-md border border-line-2 p-0.5">
+            <div role="group" aria-label="Görünüm" className="flex h-8 rounded-md border border-line-strong p-0.5">
               {(["list", "map"] as const).map((v) => (
                 <button
                   key={v}

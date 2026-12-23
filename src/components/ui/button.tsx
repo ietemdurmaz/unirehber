@@ -9,7 +9,7 @@ export const buttonVariants = cva(
         // Primary is black; cobalt is reserved for links and focus.
         default: "bg-ink text-white hover:bg-[#383838]",
         ink: "bg-ink text-white hover:bg-[#383838]",
-        outline: "border border-line-2 bg-surface text-ink hover:border-line-strong hover:bg-paper-2",
+        outline: "border border-line-strong bg-surface text-ink hover:border-ink-2 hover:bg-paper-2",
         ghost: "text-ink-2 hover:bg-paper-3 hover:text-ink",
         danger: "border border-danger/40 bg-surface text-danger hover:bg-danger-soft",
         link: "h-auto px-0 text-accent underline hover:text-accent-hover",
