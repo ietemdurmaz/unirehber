@@ -540,7 +540,7 @@ alter table public.listings add constraint listings_roommate_preference_check ch
 -- ---------------------------------------------------------------- 3. .edu.tr doğrulaması
 alter table public.profiles add column if not exists edu_verified boolean not null default false;
 
--- Saf kural: onaylı ve alan adı edu.tr ya da *.edu.tr olan adres.
+-- Saf kural: onaylı, tek @ içeren ve alan adı edu.tr ya da *.edu.tr olan adres.
 create or replace function public.is_edu_email(p_email text, p_confirmed_at timestamptz)
 returns boolean
 language sql
@@ -548,7 +548,7 @@ immutable
 set search_path = ''
 as $$
   select p_confirmed_at is not null
-     and coalesce(split_part(lower(btrim(p_email)), '@', 2) ~ '^([a-z0-9-]+\.)*edu\.tr$', false);
+     and coalesce(lower(btrim(p_email)) ~ '^[^\s@]+@([a-z0-9-]+\.)*edu\.tr$', false);
 $$;
 
 -- profiles.edu_verified yalnız bu bayrak açıkken (sync fonksiyonları) değişebilir.
@@ -665,6 +665,18 @@ from public.profiles p
 where p.id = l.owner_id and l.owner_edu_verified is distinct from coalesce(p.edu_verified, false);
 
 -- ---------------------------------------------------------------- 4. iletişim mesajları
+-- İstemcideki String.trim() ile aynı boşluk kümesi (btrim tek başına yalnız ASCII boşluğu siler).
+create or replace function public.trim_whitespace(p_text text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select btrim(p_text, E' \t\n\u000b\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff');
+$$;
+-- CHECK'ler yazan rolle çalışır: ekip durum güncellerken de bu izne ihtiyaç duyar.
+grant execute on function public.trim_whitespace(text) to authenticated, service_role;
+
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.profiles(id) on delete set null,
@@ -674,13 +686,19 @@ create table if not exists public.contact_messages (
   message text not null,
   status text not null default 'new',
   created_at timestamptz not null default now(),
-  constraint contact_messages_name_length check (char_length(btrim(name)) between 2 and 100),
   constraint contact_messages_email_format
     check (char_length(email) <= 254 and email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$'),
   constraint contact_messages_topic check (topic in ('soru', 'ev-sahibi', 'kvkk', 'hata')),
-  constraint contact_messages_message_length check (char_length(btrim(message)) between 10 and 2000),
   constraint contact_messages_status check (status in ('new', 'done'))
 );
+-- Tablo zaten varsa eski tanım kalmasın diye her çalıştırmada yeniden kurulur.
+alter table public.contact_messages
+  drop constraint if exists contact_messages_name_length,
+  drop constraint if exists contact_messages_message_length,
+  add constraint contact_messages_name_length
+    check (char_length(public.trim_whitespace(name)) between 2 and 100),
+  add constraint contact_messages_message_length
+    check (char_length(public.trim_whitespace(message)) between 10 and 2000);
 create index if not exists contact_messages_created_at_idx on public.contact_messages (created_at desc);
 create index if not exists contact_messages_email_created_at_idx
   on public.contact_messages (lower(email), created_at desc);
@@ -718,7 +736,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_email text := lower(btrim(coalesce(p_email, '')));
+  v_email text := lower(public.trim_whitespace(coalesce(p_email, '')));
   v_uid uuid := (select auth.uid());
   v_id uuid;
 begin
@@ -745,7 +763,8 @@ begin
   end if;
 
   insert into public.contact_messages (user_id, name, email, topic, message)
-  values (v_uid, btrim(coalesce(p_name, '')), v_email, p_topic, btrim(coalesce(p_message, '')))
+  values (v_uid, public.trim_whitespace(coalesce(p_name, '')), v_email, p_topic,
+    public.trim_whitespace(coalesce(p_message, '')))
   returning id into v_id;
   return v_id;
 end;

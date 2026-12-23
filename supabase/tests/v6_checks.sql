@@ -59,6 +59,23 @@ select pg_temp.expect_true(
   (select edu_verified from public.profiles where id = '00000000-0000-0000-0000-0000000006a2'),
   'e-posta onaylanınca işaret açıldı');
 
+-- v6 ön koşulu: doğrulanmamış CHECK kalmışsa e-posta onayı bu satırlarda düşer.
+select pg_temp.expect_true(
+  not exists (select 1 from pg_constraint
+    where conrelid in ('public.profiles'::regclass, 'public.listings'::regclass)
+      and contype = 'c' and not convalidated),
+  'profiles ve listings üzerinde doğrulanmamış CHECK yok');
+
+select pg_temp.expect_true(
+  public.is_edu_email(e, now()) = expected, format('is_edu_email(%L) = %s', e, expected))
+from (values
+  ('a@edu.tr', true), ('A@Ogr.Uni.EDU.TR', true),
+  ('a@x.edu.tr@evil.com', false), ('a@evil.com@x.edu.tr', false), ('a@@x.edu.tr', false),
+  ('@x.edu.tr', false), ('x.edu.tr', false), ('a@x.edu.tr.evil.com', false),
+  (E'a@x.edu.tr\n@evil.com', false), ('', false)
+) as t(e, expected);
+select pg_temp.expect_true(not public.is_edu_email(null, now()), 'boş e-posta doğrulanmadı');
+
 -- ---------------------------------------------------------------- istemci yazamaz
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000006a3","role":"authenticated"}', true);
@@ -129,6 +146,12 @@ select pg_temp.expect_fail(
 select pg_temp.expect_fail(
   $q$select public.submit_contact_message('Ali', 'ali@ornek.com', 'reklam', 'Bu mesaj yeterince uzun.')$q$,
   'geçersiz konu reddedildi');
+select pg_temp.expect_fail(
+  $q$select public.submit_contact_message(E'\t\r\n\t', 'ali@ornek.com', 'soru', 'Bu mesaj yeterince uzun.')$q$,
+  'yalnız sekme/satır sonundan oluşan ad reddedildi');
+select pg_temp.expect_fail(
+  $q$select public.submit_contact_message('Ali', 'ali@ornek.com', 'soru', repeat(E'\r\n\t', 10))$q$,
+  'yalnız sekme/satır sonundan oluşan mesaj reddedildi');
 select public.submit_contact_message('Ali', 'ALI@ornek.com', 'soru', 'İkinci mesajım burada.');
 select public.submit_contact_message('Ali', 'ali@ornek.com', 'soru', 'Üçüncü mesajım burada.');
 select pg_temp.expect_fail(
@@ -164,7 +187,24 @@ update public.contact_messages set status = 'done' where true;
 select pg_temp.expect_true(
   (select count(*) > 0 and bool_and(status = 'done') from public.contact_messages),
   'ekip mesaj durumunu değiştirebilir');
+
+-- baştaki/sondaki boşluklar istemcideki trim() gibi silinir, içeridekiler kalır
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000006a1","role":"authenticated"}', true);
+select pg_temp.expect_true(
+  public.submit_contact_message(E'\tEdu Üye\r\n', E'\nTrim@ornek.com\t', 'soru', E'\r\n\u00a0İlk satır\nikinci satır\t') is not null,
+  'çevresi boşluklu mesaj kabul edildi');
 reset role;
+select pg_temp.expect_true(
+  exists (select 1 from public.contact_messages
+    where email = 'trim@ornek.com' and name = 'Edu Üye' and message = E'İlk satır\nikinci satır'),
+  'ad, e-posta ve mesaj kırpılarak saklandı');
+-- tablo kısıtları RPC olmadan da aynı kuralı uygular
+select pg_temp.expect_fail(
+  $q$insert into public.contact_messages (name, email, topic, message) values (E'\t\n\r', 'a@b.co', 'soru', 'Yeterince uzun mesaj.')$q$,
+  'tablo kısıtı boş görünen adı reddeder');
+select pg_temp.expect_fail(
+  $q$insert into public.contact_messages (name, email, topic, message) values ('Ad', 'a@b.co', 'soru', repeat(E'\n', 20))$q$,
+  'tablo kısıtı boş görünen mesajı reddeder');
 
 -- ---------------------------------------------------------------- yayıncı başvurusu yalnız RPC ile
 insert into public.publisher_applications (id, user_id, applicant_type, organization_name, city_slug, phone, note) values
