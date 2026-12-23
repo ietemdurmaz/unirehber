@@ -4,12 +4,22 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldHint, Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import {
+  FieldError,
+  FieldHint,
+  Input,
+  Label,
+  NativeSelect,
+  Textarea,
+  errorProps,
+  focusFirstInvalid,
+} from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { LIMITS, charLength, validateContactForm } from "@/lib/validation";
 
 type Field = "name" | "email" | "topic" | "message";
-type Status = { tone: "error" | "success"; text: string; field?: Field } | null;
+type Status = { tone: "error" | "success"; text: string } | null;
 
 export function ContactForm() {
   const [name, setName] = useState("");
@@ -19,9 +29,11 @@ export function ContactForm() {
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const statusRef = useRef<HTMLDivElement>(null);
+  const [fieldError, setFieldError] = useState<{ field: Field; text: string } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
 
-  const invalid = (f: Field) =>
-    status?.field === f ? { "aria-invalid": true, "aria-describedby": "c-durum" } : {};
+  const errorOf = (f: Field) => (fieldError?.field === f ? fieldError.text : undefined);
 
   const show = (next: Status) => {
     setStatus(next);
@@ -33,7 +45,13 @@ export function ContactForm() {
     e.preventDefault();
     if (sending) return;
     const validated = validateContactForm({ name, email, topic, message });
-    if (!validated.ok) return show({ tone: "error", text: validated.error, field: validated.field });
+    if (!validated.ok && validated.field) {
+      setStatus(null);
+      setFieldError({ field: validated.field, text: validated.error });
+      return focusFirstInvalid(e.currentTarget as HTMLFormElement);
+    }
+    setFieldError(null);
+    if (!validated.ok) return show({ tone: "error", text: validated.error });
 
     setSending(true);
     setStatus(null);
@@ -56,6 +74,7 @@ export function ContactForm() {
         });
       }
       setMessage("");
+      setDirty(false);
       show({ tone: "success", text: "Mesajın bize ulaştı. Yanıtı yazdığın e-posta adresine göndeririz." });
     } catch {
       show({ tone: "error", text: "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." });
@@ -65,9 +84,16 @@ export function ContactForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-labelledby="form-baslik" className="mt-6">
+    <form
+      method="post"
+      onSubmit={handleSubmit}
+      onChange={() => setDirty(true)}
+      noValidate
+      aria-labelledby="form-baslik"
+      className="mt-6"
+    >
       {status && (
-        <Alert id="c-durum" tone={status.tone} ref={statusRef} tabIndex={-1} className="mb-5">
+        <Alert tone={status.tone} ref={statusRef} tabIndex={-1} className="mb-5">
           {status.text}
         </Alert>
       )}
@@ -76,45 +102,65 @@ export function ContactForm() {
         <div>
           <Label htmlFor="c-ad">Adın</Label>
           <Input
-            id="c-ad" {...invalid("name")}
+            id="c-ad"
+            name="name"
             autoComplete="name"
             required
+            maxLength={LIMITS.name}
+            {...errorProps("c-ad", errorOf("name"))}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          <FieldError id="c-ad">{errorOf("name")}</FieldError>
         </div>
         <div>
           <Label htmlFor="c-eposta">E-posta adresin</Label>
           <Input
-            id="c-eposta" {...invalid("email")}
+            id="c-eposta"
+            name="email"
             type="email"
+            inputMode="email"
+            spellCheck={false}
+            autoCapitalize="none"
+            {...errorProps("c-eposta", errorOf("email"))}
             autoComplete="email"
             required
             maxLength={254}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <FieldError id="c-eposta">{errorOf("email")}</FieldError>
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="c-konu">Konu</Label>
-          <NativeSelect id="c-konu" {...invalid("topic")} value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <NativeSelect
+            id="c-konu"
+            name="topic"
+            autoComplete="off"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            {...errorProps("c-konu", errorOf("topic"))}
+          >
             <option value="soru">Soru ya da öneri</option>
             <option value="ev-sahibi">Ev sahibi ve apart iş birliği</option>
             <option value="kvkk">KVKK talebi</option>
             <option value="hata">Sitede hata</option>
           </NativeSelect>
+          <FieldError id="c-konu">{errorOf("topic")}</FieldError>
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="c-mesaj">Mesajın</Label>
           <Textarea
             id="c-mesaj"
+            name="message"
+            autoComplete="off"
             rows={5}
             required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            aria-invalid={status?.field === "message" || undefined}
-            aria-describedby={status?.field === "message" ? "c-durum c-mesaj-ipucu" : "c-mesaj-ipucu"}
+            {...errorProps("c-mesaj", errorOf("message"), "c-mesaj-ipucu")}
           />
+          <FieldError id="c-mesaj">{errorOf("message")}</FieldError>
           <FieldHint id="c-mesaj-ipucu">
             En az 10 karakter.{" "}
             <span className="font-mono text-xs tabular-nums">
@@ -130,8 +176,8 @@ export function ContactForm() {
           .
         </p>
         <div className="sm:col-span-2">
-          <Button type="submit">
-            {sending ? "Gönderiliyor…" : "Mesajı gönder"}
+          <Button type="submit" loading={sending}>
+            Mesajı gönder
           </Button>
         </div>
       </fieldset>
