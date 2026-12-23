@@ -25,7 +25,10 @@ export const buttonVariants = cva(
   }
 );
 
-/** `loading` keeps the label's width and focus: the button is aria-disabled, not disabled. */
+/**
+ * `loading` keeps the label's width and focus: the button is aria-disabled, not disabled.
+ * With reduced motion the label stays, followed by "…", instead of a spinner that cannot spin.
+ */
 export function Button({
   className,
   variant,
@@ -48,10 +51,10 @@ export function Button({
     >
       {loading ? (
         <>
-          <span className="inline-flex items-center gap-2 opacity-0">{children}</span>
+          <span className="relative inline-flex items-center gap-2 opacity-0 motion-reduce:opacity-100 motion-reduce:after:absolute motion-reduce:after:left-full motion-reduce:after:content-['…']">{children}</span>
           <span
             aria-hidden="true"
-            className="absolute inset-0 m-auto size-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none"
+            className="absolute inset-0 m-auto size-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:hidden"
           />
         </>
       ) : (

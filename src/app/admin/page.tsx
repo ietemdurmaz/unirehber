@@ -101,6 +101,9 @@ const ROLE_ORDER: UserRole[] = ["founder", "admin", "moderator", "publisher", "s
 
 type AdminTab = "applications" | "listings" | "users" | "reviews" | "reports" | "messages" | "cities";
 
+// What a tab's count means, for screen readers; "bekleyen" unless listed.
+const BADGE_WORD: Partial<Record<AdminTab, string>> = { reports: "açık", messages: "yeni" };
+
 // [state key, ?sekme= value, label]; the first one is the default.
 const TABS: [AdminTab, string, string][] = [
   ["applications", "basvurular", "Başvurular"],
@@ -323,6 +326,15 @@ function AdminPanel() {
       ?.querySelector('[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeTab, authState, loadingData]);
+
+  // Navigation hides the page and keeps its state: drop the message together with its timer.
+  useEffect(
+    () => () => {
+      window.clearTimeout(flashTimer.current);
+      setActionMsg(null);
+    },
+    []
+  );
 
   const flash = (text: string, tone: "info" | "error" = "error") => {
     window.clearTimeout(flashTimer.current);
@@ -675,7 +687,7 @@ function AdminPanel() {
                 {(badges[key] ?? 0) > 0 && (
                   <span className="min-w-5 rounded-full bg-ink px-1.5 text-center font-mono text-[11px] leading-5 text-paper">
                     {badges[key]}
-                    <span className="sr-only"> bekleyen</span>
+                    <span className="sr-only"> {BADGE_WORD[key] ?? "bekleyen"}</span>
                   </span>
                 )}
               </Link>
@@ -774,7 +786,7 @@ function AdminPanel() {
                         <Button size="sm" type="submit" {...act(`kaydet:${item.id}`)}>
                           Kaydet
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                        <Button size="sm" variant="ghost" disabled={busy === `kaydet:${item.id}`} onClick={() => setEditingId(null)}>
                           Vazgeç
                         </Button>
                       </div>
@@ -979,7 +991,8 @@ function AdminPanel() {
                     </p>
                     <p className="mt-1 text-sm text-ink [overflow-wrap:anywhere]">
                       {m.name} ·{" "}
-                      <a href={`mailto:${encodeURIComponent(m.email)}`} className="underline hover:text-accent max-sm:inline-block max-sm:py-3">
+                      {/* Encoded so an address cannot add mailto headers; only its "@" stays literal. */}
+                      <a href={`mailto:${encodeURIComponent(m.email).replace("%40", "@")}`} className="underline hover:text-accent max-sm:inline-block max-sm:py-3">
                         {m.email}
                       </a>
                     </p>

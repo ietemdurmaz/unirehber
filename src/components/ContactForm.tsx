@@ -70,7 +70,7 @@ export function ContactForm() {
           text:
             error.code === "P0001"
               ? `${error.message}.`
-              : "Mesajın gönderilemedi. Biraz sonra tekrar dene ya da sağdaki adresten yaz.",
+              : "Mesajın gönderilemedi. Biraz sonra tekrar dene ya da bu sayfadaki adresten yaz.",
         });
       }
       setMessage("");

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
@@ -54,6 +54,7 @@ export function ListingInteractions({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reporting, setReporting] = useState(false);
+  const reportTrigger = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [reviewNotice, setReviewNotice] = useState<Notice>(null);
 
@@ -152,6 +153,7 @@ export function ListingInteractions({
       return setNotice({ tone: "error", text: "Bildirim nedeni en az 3 karakter olmalı." });
     }
 
+    const form = e.currentTarget as HTMLFormElement;
     setReporting(true);
     try {
       const { error } = await createClient().from("listing_reports").insert({
@@ -169,6 +171,8 @@ export function ListingInteractions({
               : "Bildirim gönderilemedi. Tekrar dene.",
         });
       } else {
+        // Only when focus would be lost with the form; the user may have moved on meanwhile.
+        if (form.contains(document.activeElement)) reportTrigger.current?.focus();
         setReportOpen(false);
         setReportReason("");
         setNotice({ tone: "success", text: "Bildirimin alındı. Ekibimiz ilanı inceleyecek." });
@@ -275,8 +279,10 @@ export function ListingInteractions({
             <div className="border-t border-line pt-4">
               {userId ? (
                 <Button
+                  ref={reportTrigger}
                   variant="link"
-                  onClick={() => setReportOpen((prev) => !prev)}
+                  onClick={() => !reporting && setReportOpen((prev) => !prev)}
+                  aria-disabled={reporting || undefined}
                   aria-expanded={reportOpen}
                   aria-controls="ilan-bildir"
                   className="text-danger hover:text-danger"
@@ -306,10 +312,18 @@ export function ListingInteractions({
                     placeholder="Örnek: evi görmeden kapora istedi, fiyat yanlış…"
                   />
                   <div className="flex gap-2">
-                    <Button type="submit" variant="danger" size="sm" disabled={reporting}>
-                      {reporting ? "Gönderiliyor…" : "Bildirimi gönder"}
+                    <Button type="submit" variant="danger" size="sm" loading={reporting}>
+                      Bildirimi gönder
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setReportOpen(false)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={reporting}
+                      onClick={() => {
+                        reportTrigger.current?.focus();
+                        setReportOpen(false);
+                      }}
+                    >
                       Vazgeç
                     </Button>
                   </div>

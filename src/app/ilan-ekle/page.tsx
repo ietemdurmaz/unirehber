@@ -177,7 +177,7 @@ export default function IlanEklePage() {
       university: selectedCity?.universities.some((u) => u.name === university)
         ? undefined
         : "Seçtiğin şehir için listeden bir kampüs seç.",
-      district: message(cleanText(district, "İlçe / mahalle", LIMITS.shortText)),
+      district: message(cleanText(district, "Mahalle", LIMITS.shortText)),
       price: message(validatePrice(price)),
       contact_phone: message(validatePhone(contactPhone)),
       contact_name: message(cleanText(contactName, "İletişim adı", LIMITS.name)),

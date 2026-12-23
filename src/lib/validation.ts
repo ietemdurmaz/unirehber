@@ -132,7 +132,7 @@ export function validateListingForm(input: ListingFormInput): Result<ListingForm
   if (!title.ok) return title;
   const subCategory = cleanText(input.subCategory, "Alt tür", LIMITS.shortText);
   if (!subCategory.ok) return subCategory;
-  const district = cleanText(input.district, "İlçe / mahalle", LIMITS.shortText);
+  const district = cleanText(input.district, "Mahalle", LIMITS.shortText);
   if (!district.ok) return district;
   const distance = cleanText(input.distanceToCampus, "Kampüse ulaşım", LIMITS.shortText, {
     required: false,
